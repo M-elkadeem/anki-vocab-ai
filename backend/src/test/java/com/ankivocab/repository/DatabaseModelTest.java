@@ -210,12 +210,12 @@ class DatabaseModelTest {
         cards.saveAndFlush(new Card(batches.save(new Batch(bensDeck)), "Geheim"));
 
         PageRequest firstTwo = PageRequest.of(0, 2, Sort.by("word"));
-        Page<Card> page = cards.search(anna.getId(), CardStatus.NEW, lektion7.getId(), firstTwo);
+        Page<Card> page = cards.search(anna.getId(), CardStatus.NEW, lektion7.getId(), null, firstTwo);
         assertThat(page.getContent()).extracting(Card::getWord).containsExactly("Apfel", "Brot");
         assertThat(page.getTotalElements()).isEqualTo(3);
 
-        assertThat(cards.search(anna.getId(), null, null, firstTwo).getTotalElements()).isEqualTo(4);
-        assertThat(cards.search(anna.getId(), null, bensDeck.getId(), firstTwo)).isEmpty();
+        assertThat(cards.search(anna.getId(), null, null, null, firstTwo).getTotalElements()).isEqualTo(4);
+        assertThat(cards.search(anna.getId(), null, bensDeck.getId(), null, firstTwo)).isEmpty();
         assertThat(cards.findByBatchIdAndUserId(batch.getId(), anna.getId(), firstTwo).getTotalElements())
                 .isEqualTo(4);
         assertThat(cards.findByBatchIdAndUserId(batch.getId(), ben.getId(), firstTwo)).isEmpty();

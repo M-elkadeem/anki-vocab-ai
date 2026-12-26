@@ -194,6 +194,7 @@ class ApiTest {
     @Test
     void editChangesOnlyTheGivenFieldsAndRaisesTheVersion() throws Exception {
         long cardId = createCard("Haus");
+        jdbc.update("update cards set status = 'PENDING_REVIEW'");
         edit(cardId, "{\"version\": 0, \"meaning\": \" house \", \"exampleSentence\": \"Das Haus ist groß.\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.meaning").value("house"))
@@ -206,12 +207,13 @@ class ApiTest {
                 .andExpect(jsonPath("$.meaning").isEmpty())
                 .andExpect(jsonPath("$.exampleSentence").value("Das Haus ist groß."))
                 .andExpect(jsonPath("$.notes").value("das Haus, die Häuser"))
-                .andExpect(jsonPath("$.status").value("NEW"));
+                .andExpect(jsonPath("$.status").value("PENDING_REVIEW"));
     }
 
     @Test
     void editBasedOnAnOldVersionIsAConflict() throws Exception {
         long cardId = createCard("Haus");
+        jdbc.update("update cards set status = 'PENDING_REVIEW'");
         edit(cardId, "{\"version\": 0, \"meaning\": \"house\"}").andExpect(status().isOk());
 
         edit(cardId, "{\"version\": 0, \"meaning\": \"home\"}")
@@ -221,7 +223,7 @@ class ApiTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"NEW,200", "GENERATING,409", "GENERATED,200", "PENDING_REVIEW,200",
+    @CsvSource({"NEW,409", "GENERATING,409", "GENERATED,409", "PENDING_REVIEW,200",
             "APPROVED,409", "PUSHED,409", "REJECTED,409", "FAILED,200"})
     void cardCanOnlyBeEditedBeforeTheDecision(String cardStatus, int expected) throws Exception {
         long cardId = createCard("Haus");

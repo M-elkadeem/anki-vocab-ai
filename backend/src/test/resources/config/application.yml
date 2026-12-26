@@ -2,3 +2,8 @@
 app:
   jwt:
     secret: dGVzdC1vbmx5LWtleS10ZXN0LW9ubHkta2V5LXRlc3Q=
+  # No background work and no reachable AI service, unless a test asks for them.
+  ai:
+    url: http://127.0.0.1:9
+  generation:
+    enabled: false

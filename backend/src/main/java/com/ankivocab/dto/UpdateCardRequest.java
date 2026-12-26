@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 
 @Schema(description = "Fields that are left out stay as they are. An empty text clears the field.")
 public record UpdateCardRequest(
-        @Schema(description = "The version you got when you loaded the card", example = "0")
+        @Schema(description = "The version you got when you loaded the card", example = "3")
         @NotNull
         Long version,
 

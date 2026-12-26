@@ -152,7 +152,8 @@ class LoginTest {
     @ParameterizedTest
     @CsvSource({"GET,/api/auth/me", "GET,/api/collections", "POST,/api/collections", "GET,/api/decks",
             "POST,/api/decks", "POST,/api/batches", "GET,/api/batches/1", "GET,/api/cards", "GET,/api/cards/1",
-            "PATCH,/api/cards/1", "GET,/actuator/env", "GET,/api/nothing"})
+            "PATCH,/api/cards/1", "GET,/api/cards/1/history", "POST,/api/cards/1/approve", "POST,/api/cards/1/ask-ai",
+            "POST,/api/batches/1/approve-all", "GET,/actuator/env", "GET,/api/nothing"})
     void everythingElseNeedsAToken(String method, String path) throws Exception {
         mockMvc.perform(request(HttpMethod.valueOf(method), path))
                 .andExpect(status().isUnauthorized())

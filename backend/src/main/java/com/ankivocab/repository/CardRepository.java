@@ -9,8 +9,10 @@ import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 public interface CardRepository extends JpaRepository<Card, Long> {
 
@@ -18,16 +20,18 @@ public interface CardRepository extends JpaRepository<Card, Long> {
 
     Page<Card> findByBatchIdAndUserId(Long batchId, Long userId, Pageable pageable);
 
-    /** One page of the user's cards. A null status or deckId means "any". */
+    /** One page of the user's cards. A null filter means "any". */
     @Query("""
             select c from Card c
             where c.user.id = :userId
               and (:status is null or c.status = :status)
               and (:deckId is null or c.deck.id = :deckId)
+              and (:batchId is null or c.batch.id = :batchId)
             """)
     Page<Card> search(@Param("userId") Long userId,
                       @Param("status") CardStatus status,
                       @Param("deckId") Long deckId,
+                      @Param("batchId") Long batchId,
                       Pageable pageable);
 
     /** The progress of a batch. A status that no card has is left out. */
@@ -38,6 +42,32 @@ public interface CardRepository extends JpaRepository<Card, Long> {
             group by c.status
             """)
     List<StatusCount> countByStatus(@Param("batchId") Long batchId, @Param("userId") Long userId);
+
+    List<Card> findByBatchIdAndUserIdOrderById(Long batchId, Long userId);
+
+    List<Card> findByStatusInOrderById(Collection<CardStatus> statuses);
+
+    /**
+     * Finds the oldest waiting card and locks its row. SKIP LOCKED passes over cards that another worker
+     * is taking at this moment, so two workers never get the same card and never wait for each other.
+     */
+    @Query(value = "select id from cards where status = 'NEW' order by id limit 1 for update skip locked",
+            nativeQuery = true)
+    Optional<Long> lockNextWaitingCard();
+
+    /** Counts one AI change. Returns 0 if the card is at the limit. */
+    @Transactional
+    @Modifying
+    @Query(value = "update cards set ai_changes = ai_changes + 1 where id = :id and ai_changes < :limit",
+            nativeQuery = true)
+    int reserveAiChange(@Param("id") Long id, @Param("limit") int limit);
+
+    /** Gives an AI change back after the AI did not answer. */
+    @Transactional
+    @Modifying
+    @Query(value = "update cards set ai_changes = ai_changes - 1 where id = :id and ai_changes > 0",
+            nativeQuery = true)
+    void returnAiChange(@Param("id") Long id);
 
     /** Which of these words the deck already has. */
     @Query("select c.normalizedWord from Card c where c.deck.id = :deckId and c.normalizedWord in :words")

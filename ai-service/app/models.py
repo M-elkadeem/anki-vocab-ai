@@ -70,6 +70,31 @@ class GenerateResponse(ApiModel):
     spoken_word: str | None = Field(default=None, description="The text for the word's audio: das Haus")
 
 
+class ReviseRequest(ApiModel):
+    """The current card. Without `request`, the AI writes a new version by itself."""
+
+    word: Annotated[str, Field(max_length=100, examples=["Haus"]), AfterValidator(_one_line)]
+    learning_language: LanguageCode = Field(examples=["de"])
+    meaning_language: LanguageCode = Field(examples=["en"])
+    level: Level = Field(examples=["A1"])
+    meaning: str | None = Field(default=None, max_length=500, examples=["house"])
+    example_sentence: str | None = Field(default=None, max_length=1000, examples=["Das Haus ist groß."])
+    word_type: str | None = Field(default=None, max_length=30, examples=["noun"])
+    notes: str | None = Field(default=None, max_length=1000, examples=["das Haus, die Häuser"])
+    request: Annotated[str, Field(max_length=300), AfterValidator(_one_line)] | None = Field(
+        default=None, examples=["Use a sentence about work"])
+
+
+class ReviseResponse(ApiModel):
+    """If fitsCard is false, the request was not about this card and nothing else has a value."""
+
+    fits_card: bool
+    meaning: str | None = None
+    example_sentence: str | None = None
+    word_type: WordType | None = None
+    notes: str | None = None
+
+
 class AudioRequest(ApiModel):
     text: Annotated[str, Field(max_length=1000, examples=["das Haus"]), AfterValidator(_one_line)]
     language: LanguageCode = Field(examples=["de"])

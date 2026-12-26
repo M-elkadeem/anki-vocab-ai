@@ -33,6 +33,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**",
                                 "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml",
                                 "/swagger-ui.html", "/swagger-ui/**").permitAll()
+                        // The link itself contains a signature. An audio player cannot send a login token.
+                        .requestMatchers(HttpMethod.GET, "/api/audio/*").permitAll()
                         // Everything else needs a token, including endpoints added later.
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(server -> server

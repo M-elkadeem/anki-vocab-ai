@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,14 +37,17 @@ public class BatchService {
     private final CardRepository cards;
     private final CardStatusHistoryRepository history;
     private final CurrentUser currentUser;
+    private final ApplicationEventPublisher events;
 
     public BatchService(BatchRepository batches, DeckRepository decks, CardRepository cards,
-                        CardStatusHistoryRepository history, CurrentUser currentUser) {
+                        CardStatusHistoryRepository history, CurrentUser currentUser,
+                        ApplicationEventPublisher events) {
         this.batches = batches;
         this.decks = decks;
         this.cards = cards;
         this.history = history;
         this.currentUser = currentUser;
+        this.events = events;
     }
 
     /** Creates one NEW card per word. Repeated words are merged, and words the deck has are skipped. */
@@ -67,6 +71,8 @@ public class BatchService {
             }
         }
 
+        events.publishEvent(new CardsWaiting());
+
         int created = words.size() - skipped.size();
         log.info("Batch {} for deck {}: {} cards created, {} words skipped",
                 batch.getId(), deck.getId(), created, skipped.size());
@@ -87,6 +93,9 @@ public class BatchService {
             perStatus.put(count.status(), count.count());
         }
         long total = perStatus.values().stream().mapToLong(Long::longValue).sum();
-        return new BatchResponse(batch.getId(), batch.getDeck().getId(), batch.getCreatedAt(), total, perStatus);
+        boolean finished = perStatus.entrySet().stream()
+                .noneMatch(entry -> entry.getKey().isInProgress() && entry.getValue() > 0);
+        return new BatchResponse(
+                batch.getId(), batch.getDeck().getId(), batch.getCreatedAt(), total, finished, perStatus);
     }
 }

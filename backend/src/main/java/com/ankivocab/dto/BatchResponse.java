@@ -10,5 +10,6 @@ public record BatchResponse(
         Long deckId,
         Instant createdAt,
         long totalCards,
+        @Schema(description = "True when no card is being worked on any more") boolean finished,
         @Schema(description = "Number of cards per status") Map<CardStatus, Long> cardsPerStatus) {
 }
