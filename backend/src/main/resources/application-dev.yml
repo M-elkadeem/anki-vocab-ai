@@ -1,0 +1,9 @@
+management:
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.ankivocab: DEBUG
+    org.hibernate.SQL: DEBUG

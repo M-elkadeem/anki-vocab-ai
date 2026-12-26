@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:?copy .env.example to .env first}
+      POSTGRES_USER: ${DB_USER:?copy .env.example to .env first}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?copy .env.example to .env first}
+    ports:
+      # Bound to localhost so the database is not reachable from the network.
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db-data:
