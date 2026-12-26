@@ -12,7 +12,7 @@ SETUP (one time):
 3. Create api_key.txt next to this script with your API key (see PROVIDER below)
 4. Run:  python anki_vocab_adder.py
 
-Edit DECK_NAME / MODEL_NAME below if you want different settings.
+Choose the deck in the window. Edit MODEL_NAME below for a different note type.
 """
 
 
@@ -23,13 +23,15 @@ import base64
 import tempfile
 import requests
 import tkinter as tk
-from tkinter import messagebox
+from tkinter import messagebox, simpledialog, ttk
 from gtts import gTTS
 
 # ---------- CONFIG ----------
-DECK_NAME = input ("Enter the name of the deck you want to use: ")
 MODEL_NAME = "Basic"  # or "Basic (and reversed card)"
 ANKI_CONNECT_URL = "http://localhost:8765"
+
+# Remembers the deck you used last, so it is selected the next time.
+LAST_DECK_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "last_deck.txt")
 
 # Which AI provider to use for word lookups. Change this one line to switch:
 #   "gemini"  - Google Gemini (needs an AIza... key)
@@ -146,6 +148,22 @@ def anki_request(action, **params):
     return resp.get("result")
 
 
+def load_last_deck():
+    try:
+        with open(LAST_DECK_FILE, "r", encoding="utf-8") as f:
+            return f.read().strip()
+    except (OSError, UnicodeError):
+        return ""
+
+
+def save_last_deck(deck_name):
+    try:
+        with open(LAST_DECK_FILE, "w", encoding="utf-8") as f:
+            f.write(deck_name)
+    except OSError:
+        pass  # non-fatal - the deck just has to be chosen again next time
+
+
 def ensure_deck_exists(deck_name):
     decks = anki_request("deckNames")
     if deck_name not in decks:
@@ -234,14 +252,14 @@ def generate_pronunciation_audio(text_to_speak, cache_key):
         return None  # non-fatal - card still gets added, just without audio
 
 
-def add_card_to_anki(word, meaning, sentence):
+def add_card_to_anki(deck_name, word, meaning, sentence):
     """Returns 'added', 'duplicate', or raises on a real error."""
-    ensure_deck_exists(DECK_NAME)
+    ensure_deck_exists(deck_name)
 
     # Check for a duplicate first (matches on the plain word, before any audio
     # tag is added) so we don't waste time generating audio for skipped words.
     probe_note = {
-        "deckName": DECK_NAME,
+        "deckName": deck_name,
         "modelName": MODEL_NAME,
         "fields": {"Front": word, "Back": ""},
     }
@@ -259,7 +277,7 @@ def add_card_to_anki(word, meaning, sentence):
         sentence_html += f" {sentence_sound}"
 
     note = {
-        "deckName": DECK_NAME,
+        "deckName": deck_name,
         "modelName": MODEL_NAME,
         "fields": {
             "Front": front_field,
@@ -283,11 +301,22 @@ class VocabApp:
     def __init__(self, root):
         self.root = root
         root.title("Anki Vocab Adder")
-        root.geometry("480x520")
+        root.geometry("480x580")
 
         # --- Input stage: multiple words at once ---
         self.input_frame = tk.Frame(root)
         self.input_frame.pack(fill="both", expand=True, padx=12, pady=12)
+
+        deck_row = tk.Frame(self.input_frame)
+        deck_row.pack(fill="x")
+        tk.Label(deck_row, text="Deck:").pack(side="left")
+        self.deck_list = ttk.Combobox(deck_row, state="readonly")
+        self.deck_list.pack(side="left", fill="x", expand=True, padx=6)
+        tk.Button(deck_row, text="New deck...", command=self.new_deck).pack(side="left")
+        tk.Button(deck_row, text="Refresh", command=self.load_decks).pack(side="left", padx=(6, 0))
+
+        self.deck_status = tk.Label(self.input_frame, anchor="w", justify="left", wraplength=440)
+        self.deck_status.pack(fill="x", pady=(2, 8))
 
         tk.Label(
             self.input_frame,
@@ -326,11 +355,52 @@ class VocabApp:
         # only shown when there are failures - packed in process_next() when needed
 
         # Queue state
+        self.deck_name = ""  # the deck of the running batch
         self.queue = []
         self.added_count = 0
         self.duplicate_count = 0
         self.failed_words = []  # list of (word, reason)
         self._looked_up_before = False
+
+        root.after(100, self.load_decks)  # after the window is visible
+
+    def load_decks(self):
+        """Fills the list with the decks in Anki. Returns False if Anki can't be reached."""
+        self.deck_status.config(text="Loading your decks from Anki...", fg="gray")
+        self.root.update_idletasks()
+        try:
+            decks = anki_request("deckNames")
+        except (requests.RequestException, ValueError):
+            self.deck_status.config(
+                text="Can't reach Anki. Open Anki (with the AnkiConnect add-on), then click Refresh.",
+                fg="red",
+            )
+            return False
+        except RuntimeError as e:
+            self.deck_status.config(text=str(e), fg="red")
+            return False
+
+        selected = self.deck_list.get()  # can be a new deck that Anki doesn't have yet
+        if selected and selected not in decks:
+            decks.append(selected)
+        self.deck_list["values"] = sorted(decks, key=str.casefold)
+        if not selected and load_last_deck() in decks:
+            self.deck_list.set(load_last_deck())
+        self.deck_status.config(text="Connected to Anki.", fg="gray")
+        return True
+
+    def new_deck(self):
+        name = simpledialog.askstring("New deck", "Name of the new deck:", parent=self.root)
+        name = (name or "").strip()
+        if not name:
+            return
+        decks = list(self.deck_list["values"])
+        # Anki treats "German" and "german" as the same deck
+        existing = next((d for d in decks if d.casefold() == name.casefold()), None)
+        if existing is None:
+            self.deck_list["values"] = sorted(decks + [name], key=str.casefold)
+            self.deck_status.config(text=f"'{name}' is created in Anki with its first card.", fg="gray")
+        self.deck_list.set(existing or name)
 
     def log(self, text, tag=None):
         self.log_box.config(state="normal")
@@ -348,6 +418,16 @@ class VocabApp:
         if not words:
             return
 
+        # Check before the lookups, so no AI credit is spent while Anki is closed
+        if not self.load_decks():
+            messagebox.showwarning("Anki", self.deck_status.cget("text"), parent=self.root)
+            return
+        if not self.deck_list.get():
+            messagebox.showwarning("Deck", "Please choose a deck first.", parent=self.root)
+            return
+        self.deck_name = self.deck_list.get()
+        save_last_deck(self.deck_name)
+
         self.queue = words
         self.added_count = 0
         self.duplicate_count = 0
@@ -360,6 +440,7 @@ class VocabApp:
         self.log_box.config(state="normal")
         self.log_box.delete("1.0", "end")
         self.log_box.config(state="disabled")
+        self.log(f"Deck: {self.deck_name}\n")
 
         self.process_next()
 
@@ -396,7 +477,7 @@ class VocabApp:
             return
 
         try:
-            result = add_card_to_anki(word, meaning, sentence)
+            result = add_card_to_anki(self.deck_name, word, meaning, sentence)
         except Exception as e:
             self.failed_words.append((word, f"Anki add failed: {e}"))
             self.log(f"❌ '{word}': failed to add to Anki ({e})")
