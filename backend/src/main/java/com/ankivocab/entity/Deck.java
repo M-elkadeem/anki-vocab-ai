@@ -46,6 +46,10 @@ public class Deck {
     @Column(nullable = false, length = 2)
     private LanguageLevel level;
 
+    /** The deck in Anki that receives the approved cards. Null until the user chooses one. */
+    @Column(name = "anki_deck", length = 500)
+    private String ankiDeck;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -90,6 +94,14 @@ public class Deck {
 
     public LanguageLevel getLevel() {
         return level;
+    }
+
+    public String getAnkiDeck() {
+        return ankiDeck;
+    }
+
+    public void setAnkiDeck(String ankiDeck) {
+        this.ankiDeck = ankiDeck;
     }
 
     public Instant getCreatedAt() {

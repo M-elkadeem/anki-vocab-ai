@@ -5,5 +5,8 @@ app:
   # No background work and no reachable AI service, unless a test asks for them.
   ai:
     url: http://127.0.0.1:9
+  # Never the real Anki.
+  anki:
+    url: http://127.0.0.1:9
   generation:
     enabled: false

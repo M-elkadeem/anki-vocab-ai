@@ -76,6 +76,10 @@ public class Card {
     @Column(name = "failure_reason", length = 500)
     private String failureReason;
 
+    /** The number of the note in Anki. Null if the card is not there. */
+    @Column(name = "anki_note_id")
+    private Long ankiNoteId;
+
     /** Read-only here: CardRepository counts in the database, so parallel requests cannot pass the limit. */
     @Column(name = "ai_changes", nullable = false, insertable = false, updatable = false)
     private int aiChanges;
@@ -105,6 +109,15 @@ public class Card {
         this.word = word.strip();
         this.normalizedWord = WordNormalizer.normalize(word);
         this.status = CardStatus.NEW;
+    }
+
+    /** A card that already exists in Anki. */
+    public static Card fromAnki(Batch batch, String word, CardText text, long ankiNoteId) {
+        Card card = new Card(batch, word);
+        card.setText(text);
+        card.ankiNoteId = ankiNoteId;
+        card.status = CardStatus.PUSHED;
+        return card;
     }
 
     /** Replaces a misspelled word. Everything that belonged to the old word is cleared. */
@@ -221,6 +234,14 @@ public class Card {
 
     public void setFailureReason(String failureReason) {
         this.failureReason = failureReason;
+    }
+
+    public Long getAnkiNoteId() {
+        return ankiNoteId;
+    }
+
+    public void setAnkiNoteId(Long ankiNoteId) {
+        this.ankiNoteId = ankiNoteId;
     }
 
     public int getAiChanges() {

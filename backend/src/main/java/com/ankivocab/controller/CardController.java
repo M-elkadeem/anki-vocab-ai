@@ -6,6 +6,7 @@ import com.ankivocab.dto.PageResponse;
 import com.ankivocab.dto.StatusChangeResponse;
 import com.ankivocab.dto.UpdateCardRequest;
 import com.ankivocab.entity.CardStatus;
+import com.ankivocab.service.AnkiPushService;
 import com.ankivocab.service.CardEditService;
 import com.ankivocab.service.CardReviewService;
 import com.ankivocab.service.CardService;
@@ -32,11 +33,14 @@ public class CardController {
     private final CardService service;
     private final CardEditService editing;
     private final CardReviewService review;
+    private final AnkiPushService push;
 
-    public CardController(CardService service, CardEditService editing, CardReviewService review) {
+    public CardController(CardService service, CardEditService editing, CardReviewService review,
+                          AnkiPushService push) {
         this.service = service;
         this.editing = editing;
         this.review = review;
+        this.push = push;
     }
 
     @Operation(summary = "List your cards, newest first", description = "The first page is number 0.")
@@ -97,6 +101,12 @@ public class CardController {
     @PostMapping("/{id}/reject")
     public CardResponse reject(@PathVariable Long id) {
         return review.reject(id);
+    }
+
+    @Operation(summary = "Send one approved card to Anki")
+    @PostMapping("/{id}/send-to-anki")
+    public CardResponse sendToAnki(@PathVariable Long id) {
+        return push.sendCard(id);
     }
 
     @Operation(summary = "Take back an approval or a rejection")

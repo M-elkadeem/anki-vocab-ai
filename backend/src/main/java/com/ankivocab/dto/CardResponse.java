@@ -21,6 +21,7 @@ public record CardResponse(
         @Schema(description = "The word you probably meant") String suggestion,
         @Schema(description = "Why the card could not be made") String failureReason,
         @Schema(description = "How often the AI can still change this card") int aiChangesLeft,
+        @Schema(description = "The number of the note in Anki") Long ankiNoteId,
         @Schema(description = "Send this back when you edit the card") long version,
         Instant createdAt) {
 }

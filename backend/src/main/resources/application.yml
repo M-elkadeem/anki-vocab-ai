@@ -31,6 +31,13 @@ app:
     connect-timeout: 3s
     # Longer than the 45 seconds that the service itself waits for the AI.
     read-timeout: 60s
+  anki:
+    # The add-on AnkiConnect. It only answers while Anki is open on this computer.
+    url: ${ANKI_URL:http://127.0.0.1:8765}
+    # The first field is the front of the card, and the second one is the back.
+    note-type: ${ANKI_NOTE_TYPE:Basic}
+    connect-timeout: 2s
+    read-timeout: 30s
   generation:
     enabled: true
     # Background threads, and so the limit for parallel AI calls.
