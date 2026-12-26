@@ -220,6 +220,26 @@ def get_word_info(word, max_retries=4):
     raise last_error
 
 
+def audio_filename(cache_key):
+    safe_name = "".join(c for c in cache_key if c.isalnum())[:40]
+    return f"anki_vocab_ai_{safe_name}.mp3"
+
+
+def is_already_in_anki(deck_name, word):
+    """
+    Asked before the AI lookup, so words you already have cost nothing. Anki
+    compares the whole Front field, and there the word is usually followed by
+    its sound tag, so both forms are checked.
+    """
+    ensure_deck_exists(deck_name)
+    fronts = [word, f"{word} [sound:{audio_filename(word)}]"]
+    can_add = anki_request("canAddNotes", notes=[
+        {"deckName": deck_name, "modelName": MODEL_NAME, "fields": {"Front": front, "Back": ""}}
+        for front in fronts
+    ])
+    return not all(can_add)
+
+
 def generate_pronunciation_audio(text_to_speak, cache_key):
     """
     Generates German audio for `text_to_speak` using gTTS, uploads it to
@@ -239,9 +259,7 @@ def generate_pronunciation_audio(text_to_speak, cache_key):
             audio_bytes = f.read()
         os.remove(tmp_path)
 
-        safe_name = "".join(c for c in cache_key if c.isalnum())[:40]
-        filename = f"anki_vocab_ai_{safe_name}.mp3"
-
+        filename = audio_filename(cache_key)
         anki_request(
             "storeMediaFile",
             filename=filename,
@@ -254,19 +272,6 @@ def generate_pronunciation_audio(text_to_speak, cache_key):
 
 def add_card_to_anki(deck_name, word, meaning, sentence):
     """Returns 'added', 'duplicate', or raises on a real error."""
-    ensure_deck_exists(deck_name)
-
-    # Check for a duplicate first (matches on the plain word, before any audio
-    # tag is added) so we don't waste time generating audio for skipped words.
-    probe_note = {
-        "deckName": deck_name,
-        "modelName": MODEL_NAME,
-        "fields": {"Front": word, "Back": ""},
-    }
-    can_add = anki_request("canAddNotes", notes=[probe_note])
-    if can_add and not can_add[0]:
-        return "duplicate"
-
     speak_word = word.split("/")[0].strip()  # clean base form for gendered pairs
     word_sound = generate_pronunciation_audio(speak_word, cache_key=word)
     front_field = f"{word} {word_sound}" if word_sound else word
@@ -464,6 +469,19 @@ class VocabApp:
         self.progress_label.config(text=f"Processing '{word}'  ({remaining} left after this)")
         self.root.update_idletasks()
 
+        try:
+            duplicate = is_already_in_anki(self.deck_name, word)
+        except Exception as e:
+            self.failed_words.append((word, f"Anki check failed: {e}"))
+            self.log(f"❌ '{word}': could not check Anki ({e})")
+            self.root.after(50, self.process_next)
+            return
+        if duplicate:
+            self.duplicate_count += 1
+            self.log(f"⏭ '{word}': already in Anki, skipped")
+            self.root.after(50, self.process_next)
+            return
+
         if self._looked_up_before:
             time.sleep(3)  # pace requests to avoid free-tier rate limits
         self._looked_up_before = True
@@ -486,7 +504,7 @@ class VocabApp:
 
         if result == "duplicate":
             self.duplicate_count += 1
-            self.log(f"⏭ '{word}': already in deck, skipped")
+            self.log(f"⏭ '{word}': already in Anki, skipped")
         else:
             self.added_count += 1
             self.log(f"✅ '{word}': {meaning}")

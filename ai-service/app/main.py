@@ -12,7 +12,7 @@ from .audio import create_mp3
 from .config import Settings, load_settings
 from .errors import ServiceError
 from .llm import LlmClient
-from .models import AudioRequest, GenerateRequest, GenerateResponse, HealthResponse
+from .models import AudioRequest, GenerateRequest, GenerateResponse, HealthResponse, ReviseRequest, ReviseResponse
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("ai-service")
@@ -37,6 +37,13 @@ def generate(request: GenerateRequest, llm: Annotated[LlmClient, Depends(get_llm
     result = llm.generate(request)
     log.info("Generated: %s to %s, %s, known word: %s", request.learning_language, request.meaning_language,
              request.level, result.known_word)
+    return result
+
+
+@app.post("/revise", summary="Change the content of a flashcard")
+def revise(request: ReviseRequest, llm: Annotated[LlmClient, Depends(get_llm)]) -> ReviseResponse:
+    result = llm.revise(request)
+    log.info("Revised, fits card: %s", result.fits_card)
     return result
 
 

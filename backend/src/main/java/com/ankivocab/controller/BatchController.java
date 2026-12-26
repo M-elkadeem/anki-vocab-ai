@@ -1,9 +1,12 @@
 package com.ankivocab.controller;
 
+import com.ankivocab.dto.ApproveAllResponse;
 import com.ankivocab.dto.BatchCreatedResponse;
 import com.ankivocab.dto.BatchResponse;
 import com.ankivocab.dto.CreateBatchRequest;
+import com.ankivocab.dto.RetryResponse;
 import com.ankivocab.service.BatchService;
+import com.ankivocab.service.CardReviewService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -24,12 +27,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class BatchController {
 
     private final BatchService service;
+    private final CardReviewService review;
 
-    public BatchController(BatchService service) {
+    public BatchController(BatchService service, CardReviewService review) {
         this.service = service;
+        this.review = review;
     }
 
-    /** 202 Accepted: from Phase 6 on, the cards are filled in the background after this answer. */
+    /** 202 Accepted: the cards are filled in the background after this answer. */
     @Operation(summary = "Submit words to a deck")
     @PostMapping
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -42,5 +47,17 @@ public class BatchController {
     @GetMapping("/{id}")
     public BatchResponse get(@PathVariable Long id) {
         return service.get(id);
+    }
+
+    @Operation(summary = "Approve all good cards", description = "Leaves out cards that need you first, and says why.")
+    @PostMapping("/{id}/approve-all")
+    public ApproveAllResponse approveAll(@PathVariable Long id) {
+        return review.approveAll(id);
+    }
+
+    @Operation(summary = "Try all failed cards and missing audio again")
+    @PostMapping("/{id}/retry-all")
+    public RetryResponse retryAll(@PathVariable Long id) {
+        return review.retryAll(id);
     }
 }

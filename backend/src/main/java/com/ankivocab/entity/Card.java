@@ -35,10 +35,11 @@ public class Card {
     @JoinColumn(name = "batch_id", nullable = false, updatable = false)
     private Batch batch;
 
-    @Column(nullable = false, updatable = false, length = 100)
+    /** Only changes when the user accepts the suggestion for a misspelled word. */
+    @Column(nullable = false, length = 100)
     private String word;
 
-    @Column(name = "normalized_word", nullable = false, updatable = false, length = 100)
+    @Column(name = "normalized_word", nullable = false, length = 100)
     private String normalizedWord;
 
     @Column(length = 500)
@@ -52,6 +53,32 @@ public class Card {
 
     @Column(length = 1000)
     private String notes;
+
+    /** What the voice says for the word, for example "das Haus". */
+    @Column(name = "spoken_word", length = 150)
+    private String spokenWord;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "word_audio_id")
+    private AudioClip wordAudio;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "sentence_audio_id")
+    private AudioClip sentenceAudio;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private CardProblem problem;
+
+    @Column(length = 100)
+    private String suggestion;
+
+    @Column(name = "failure_reason", length = 500)
+    private String failureReason;
+
+    /** Read-only here: CardRepository counts in the database, so parallel requests cannot pass the limit. */
+    @Column(name = "ai_changes", nullable = false, insertable = false, updatable = false)
+    private int aiChanges;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -78,6 +105,26 @@ public class Card {
         this.word = word.strip();
         this.normalizedWord = WordNormalizer.normalize(word);
         this.status = CardStatus.NEW;
+    }
+
+    /** Replaces a misspelled word. Everything that belonged to the old word is cleared. */
+    public void correctWord(String correctWord) {
+        this.word = correctWord.strip();
+        this.normalizedWord = WordNormalizer.normalize(correctWord);
+        this.spokenWord = null;
+        this.wordAudio = null;
+        this.sentenceAudio = null;
+        this.problem = null;
+        this.suggestion = null;
+        editContent(null, null, null, null);
+    }
+
+    public CardText getText() {
+        return new CardText(meaning, exampleSentence, wordType, notes);
+    }
+
+    public void setText(CardText text) {
+        editContent(text.meaning(), text.exampleSentence(), text.wordType(), text.notes());
     }
 
     public void editContent(String meaning, String exampleSentence, String wordType, String notes) {
@@ -127,10 +174,64 @@ public class Card {
         return notes;
     }
 
+    public String getSpokenWord() {
+        return spokenWord;
+    }
+
+    public void setSpokenWord(String spokenWord) {
+        this.spokenWord = spokenWord;
+    }
+
+    public AudioClip getWordAudio() {
+        return wordAudio;
+    }
+
+    public void setWordAudio(AudioClip wordAudio) {
+        this.wordAudio = wordAudio;
+    }
+
+    public AudioClip getSentenceAudio() {
+        return sentenceAudio;
+    }
+
+    public void setSentenceAudio(AudioClip sentenceAudio) {
+        this.sentenceAudio = sentenceAudio;
+    }
+
+    public CardProblem getProblem() {
+        return problem;
+    }
+
+    public void setProblem(CardProblem problem) {
+        this.problem = problem;
+    }
+
+    /** The suggested spelling, as long as the misspelling is still a problem. */
+    public String getSuggestion() {
+        return problem == CardProblem.UNKNOWN_WORD ? suggestion : null;
+    }
+
+    public void setSuggestion(String suggestion) {
+        this.suggestion = suggestion;
+    }
+
+    public String getFailureReason() {
+        return failureReason;
+    }
+
+    public void setFailureReason(String failureReason) {
+        this.failureReason = failureReason;
+    }
+
+    public int getAiChanges() {
+        return aiChanges;
+    }
+
     public CardStatus getStatus() {
         return status;
     }
 
+    /** Application code uses CardWorkflow instead, which checks the move and writes the history. */
     public void setStatus(CardStatus status) {
         this.status = status;
     }

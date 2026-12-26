@@ -8,7 +8,7 @@ Currently tuned for **German vocabulary** (A1 level): the meaning comes back in 
 
 - **Batch processing** — paste multiple words at once (one per line, or comma-separated), and it processes the whole list automatically
 - **Deck list** — choose one of your real Anki decks in the window, or create a new one; the last deck is remembered
-- **Duplicate detection** — words already in your deck are skipped automatically, no errors
+- **Duplicate detection** — words already in Anki are skipped before the AI is asked, so they cost nothing
 - **Automatic retries** — handles transient server errors and rate limits with backoff, without stopping the batch
 - **Multiple API keys with fallback** — list several keys in `api_key.txt` (one per line); if one runs out of quota, the script automatically tries the next
 - **Multi-provider support** — works with Google Gemini, OpenAI, or Anthropic Claude. Switch providers by changing a single line in the script
