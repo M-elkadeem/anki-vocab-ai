@@ -33,8 +33,13 @@ public class User {
     }
 
     public User(String email, String passwordHash) {
-        this.email = email.strip().toLowerCase(Locale.ROOT);
+        this.email = normalizeEmail(email);
         this.passwordHash = passwordHash;
+    }
+
+    /** Anna@Example.com and anna@example.com are the same account. */
+    public static String normalizeEmail(String email) {
+        return email.strip().toLowerCase(Locale.ROOT);
     }
 
     public Long getId() {

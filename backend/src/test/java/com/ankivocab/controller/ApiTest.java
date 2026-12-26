@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -16,6 +17,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ankivocab.TestcontainersConfiguration;
+import com.ankivocab.entity.User;
+import com.ankivocab.repository.UserRepository;
+import com.ankivocab.security.JwtService;
 import com.jayway.jsonpath.JsonPath;
 import java.util.Collections;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,10 +31,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 
 /** Sends HTTP requests through the whole application, down to a real PostgreSQL. */
 @SpringBootTest
@@ -38,13 +46,22 @@ import org.springframework.test.web.servlet.ResultActions;
 @Import(TestcontainersConfiguration.class)
 class ApiTest {
 
-    @Autowired private MockMvc mockMvc;
+    @Autowired private WebApplicationContext context;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private UserRepository users;
+    @Autowired private JwtService jwtService;
 
+    private MockMvc mockMvc;
+
+    /** Starts with empty tables and one user, whose token is sent with every request. */
     @BeforeEach
-    void emptyTheTables() {
-        jdbc.execute("truncate collections, decks, batches, cards, card_status_history");
-        jdbc.update("delete from users where email = 'other@example.com'");
+    void logIn() {
+        jdbc.execute("truncate users cascade");
+        String token = jwtService.createToken(users.save(new User("anna@example.com", "hash")));
+        mockMvc = MockMvcBuilders.webAppContextSetup(context)
+                .apply(springSecurity())
+                .defaultRequest(get("/").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .build();
     }
 
     // ---------- collections and decks ----------
@@ -312,9 +329,7 @@ class ApiTest {
 
     // ---------- helpers ----------
 
-    private ResultActions send(
-            org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request, String json)
-            throws Exception {
+    private ResultActions send(MockHttpServletRequestBuilder request, String json) throws Exception {
         return mockMvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(json));
     }
 

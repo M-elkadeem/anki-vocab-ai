@@ -21,6 +21,11 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
 
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+    lifetime: 1h
+
 springdoc:
   swagger-ui:
     tags-sorter: alpha

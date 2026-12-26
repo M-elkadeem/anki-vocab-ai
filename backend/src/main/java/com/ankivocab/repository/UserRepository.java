@@ -6,6 +6,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface UserRepository extends JpaRepository<User, Long> {
 
-    /** Emails are stored in lower case, so pass a lower-case email. */
+    /** Emails are stored in lower case, so pass the result of User.normalizeEmail. */
     Optional<User> findByEmail(String email);
 }
