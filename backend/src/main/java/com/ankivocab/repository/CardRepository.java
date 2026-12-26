@@ -2,8 +2,10 @@ package com.ankivocab.repository;
 
 import com.ankivocab.entity.Card;
 import com.ankivocab.entity.CardStatus;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -36,4 +38,8 @@ public interface CardRepository extends JpaRepository<Card, Long> {
             group by c.status
             """)
     List<StatusCount> countByStatus(@Param("batchId") Long batchId, @Param("userId") Long userId);
+
+    /** Which of these words the deck already has. */
+    @Query("select c.normalizedWord from Card c where c.deck.id = :deckId and c.normalizedWord in :words")
+    Set<String> findExistingWords(@Param("deckId") Long deckId, @Param("words") Collection<String> words);
 }
