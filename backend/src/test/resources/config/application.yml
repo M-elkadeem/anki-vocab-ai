@@ -1,0 +1,4 @@
+# Test-only key, so the tests do not need a .env file.
+app:
+  jwt:
+    secret: dGVzdC1vbmx5LWtleS10ZXN0LW9ubHkta2V5LXRlc3Q=

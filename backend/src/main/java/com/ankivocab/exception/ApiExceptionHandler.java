@@ -14,6 +14,9 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -29,6 +32,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     private static final Map<String, String> CONSTRAINT_MESSAGES = Map.of(
+            "uq_users_email", "An account with this email already exists",
             "uq_collections_user_name", "You already have a collection with this name",
             "uq_decks_collection_name", "This collection already has a deck with this name",
             "uq_cards_user_deck_word", "One of the words was just added to this deck. Please try again");
@@ -63,6 +67,19 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             message = "The request conflicts with existing data";
         }
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, message);
+    }
+
+    /** No token, an invalid or expired token, or a failed login. */
+    @ExceptionHandler
+    ProblemDetail handle(AuthenticationException e) {
+        String message = e instanceof BadCredentialsException
+                ? e.getMessage() : "Log in and send a valid token";
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, message);
+    }
+
+    @ExceptionHandler
+    ProblemDetail handle(AccessDeniedException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "You are not allowed to do this");
     }
 
     /** The last resort. The details go to the log and not to the client. */
