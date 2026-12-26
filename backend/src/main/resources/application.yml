@@ -2,9 +2,12 @@ spring:
   application:
     name: anki-vocab-backend
   config:
-    # Local convenience: read the git-ignored .env in the repo root.
+    # Local convenience: read the git-ignored .env in the repo root, whether the app
+    # is started from the root (IntelliJ) or from backend/ (Maven).
     # Real environment variables take precedence over this file.
-    import: "optional:file:../.env[.properties]"
+    import:
+      - "optional:file:./.env[.properties]"
+      - "optional:file:../.env[.properties]"
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME}
     username: ${DB_USER}

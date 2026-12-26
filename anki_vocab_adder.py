@@ -15,6 +15,7 @@ SETUP (one time):
 Edit DECK_NAME / MODEL_NAME below if you want different settings.
 """
 
+
 import os
 import json
 import time
@@ -26,7 +27,7 @@ from tkinter import messagebox
 from gtts import gTTS
 
 # ---------- CONFIG ----------
-DECK_NAME = "Lektion 3"
+DECK_NAME = input ("Enter the name of the deck you want to use: ")
 MODEL_NAME = "Basic"  # or "Basic (and reversed card)"
 ANKI_CONNECT_URL = "http://localhost:8765"
 
@@ -34,7 +35,7 @@ ANKI_CONNECT_URL = "http://localhost:8765"
 #   "gemini"  - Google Gemini (needs an AIza... key)
 #   "openai"  - OpenAI (needs an sk-... key)
 #   "claude"  - Anthropic Claude (needs an sk-ant-... key)
-PROVIDER = "gemini"
+PROVIDER = "claude"
 
 MODEL_BY_PROVIDER = {
     "gemini": "gemini-flash-latest",   # alias - always points to Google's current fast model
