@@ -9,5 +9,10 @@ public enum CardStatus {
     APPROVED,
     PUSHED,
     REJECTED,
-    FAILED
+    FAILED;
+
+    /** True while the user may still change the text: before a decision, and not during generation. */
+    public boolean isEditable() {
+        return this == NEW || this == GENERATED || this == PENDING_REVIEW || this == FAILED;
+    }
 }
