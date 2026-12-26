@@ -5,3 +5,7 @@ __pycache__/
 *.pyc
 .venv/
 .idea/
+
+# Java crash reports (they contain details about the computer)
+hs_err_pid*.log
+replay_pid*.log

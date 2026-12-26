@@ -1,7 +1,10 @@
 package com.ankivocab.controller;
 
+import com.ankivocab.dto.ChooseAnkiDeckRequest;
 import com.ankivocab.dto.CreateDeckRequest;
 import com.ankivocab.dto.DeckResponse;
+import com.ankivocab.dto.SendToAnkiResponse;
+import com.ankivocab.service.AnkiPushService;
 import com.ankivocab.service.DeckService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -9,7 +12,9 @@ import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -21,9 +26,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class DeckController {
 
     private final DeckService service;
+    private final AnkiPushService push;
 
-    public DeckController(DeckService service) {
+    public DeckController(DeckService service, AnkiPushService push) {
         this.service = service;
+        this.push = push;
     }
 
     @Operation(summary = "Create a deck, with or without a collection")
@@ -37,5 +44,18 @@ public class DeckController {
     @GetMapping
     public List<DeckResponse> list() {
         return service.list();
+    }
+
+    @Operation(summary = "Choose the deck in Anki that gets the approved cards",
+            description = "Use a name from GET /api/anki/decks, or set createNew to true for a new deck.")
+    @PutMapping("/{deckId}/anki-deck")
+    public DeckResponse chooseAnkiDeck(@PathVariable Long deckId, @Valid @RequestBody ChooseAnkiDeckRequest request) {
+        return service.chooseAnkiDeck(deckId, request);
+    }
+
+    @Operation(summary = "Send all approved cards of this deck to Anki")
+    @PostMapping("/{deckId}/send-to-anki")
+    public SendToAnkiResponse sendToAnki(@PathVariable Long deckId) {
+        return push.sendDeck(deckId);
     }
 }

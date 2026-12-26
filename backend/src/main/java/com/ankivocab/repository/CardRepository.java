@@ -2,6 +2,7 @@ package com.ankivocab.repository;
 
 import com.ankivocab.entity.Card;
 import com.ankivocab.entity.CardStatus;
+import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -9,6 +10,7 @@ import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -54,6 +56,21 @@ public interface CardRepository extends JpaRepository<Card, Long> {
     @Query(value = "select id from cards where status = 'NEW' order by id limit 1 for update skip locked",
             nativeQuery = true)
     Optional<Long> lockNextWaitingCard();
+
+    /** Another transaction that asks for the same lock waits until this one has ended. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Card c where c.id = :id")
+    Optional<Card> lockById(@Param("id") Long id);
+
+    List<Card> findByDeckIdAndUserIdAndStatusOrderById(Long deckId, Long userId, CardStatus status);
+
+    boolean existsByUserIdAndAnkiNoteIdAndIdNot(Long userId, Long ankiNoteId, Long id);
+
+    @Query("select c.ankiNoteId from Card c where c.user.id = :userId and c.ankiNoteId is not null")
+    List<Long> findAnkiNoteIds(@Param("userId") Long userId);
+
+    @Query("select c.normalizedWord from Card c where c.deck.id = :deckId")
+    List<String> findWords(@Param("deckId") Long deckId);
 
     /** Counts one AI change. Returns 0 if the card is at the limit. */
     @Transactional

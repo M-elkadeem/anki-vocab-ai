@@ -1,6 +1,10 @@
 package com.ankivocab.service;
 
+import com.ankivocab.client.AnkiClient;
+import com.ankivocab.client.AnkiException;
+import com.ankivocab.client.AnkiNote;
 import com.ankivocab.dto.BatchCreatedResponse;
+import com.ankivocab.dto.BatchCreatedResponse.InAnki;
 import com.ankivocab.dto.BatchResponse;
 import com.ankivocab.dto.CreateBatchRequest;
 import com.ankivocab.entity.Batch;
@@ -25,7 +29,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class BatchService {
@@ -38,20 +44,27 @@ public class BatchService {
     private final CardStatusHistoryRepository history;
     private final CurrentUser currentUser;
     private final ApplicationEventPublisher events;
+    private final AnkiClient anki;
+    private final TransactionTemplate transaction;
 
     public BatchService(BatchRepository batches, DeckRepository decks, CardRepository cards,
                         CardStatusHistoryRepository history, CurrentUser currentUser,
-                        ApplicationEventPublisher events) {
+                        ApplicationEventPublisher events, AnkiClient anki,
+                        PlatformTransactionManager transactions) {
         this.batches = batches;
         this.decks = decks;
         this.cards = cards;
         this.history = history;
         this.currentUser = currentUser;
         this.events = events;
+        this.anki = anki;
+        this.transaction = new TransactionTemplate(transactions);
     }
 
-    /** Creates one NEW card per word. Repeated words are merged, and words the deck has are skipped. */
-    @Transactional
+    /**
+     * Creates one NEW card per word. Repeated words are merged. Words that the deck or Anki already has are
+     * skipped, so they cost no AI credit.
+     */
     public BatchCreatedResponse create(CreateBatchRequest request) {
         Deck deck = decks.findByIdAndUserId(request.deckId(), currentUser.get().getId())
                 .orElseThrow(() -> new NotFoundException("Deck", request.deckId()));
@@ -59,24 +72,49 @@ public class BatchService {
         Set<String> words = new LinkedHashSet<>();
         request.words().forEach(word -> words.add(WordNormalizer.normalize(word)));
         Set<String> existing = cards.findExistingWords(deck.getId(), words);
+        List<String> skipped = words.stream().filter(existing::contains).toList();
+        words.removeAll(existing);
 
-        Batch batch = batches.save(new Batch(deck));
-        List<String> skipped = new ArrayList<>();
-        for (String word : words) {
-            if (existing.contains(word)) {
-                skipped.add(word);
-            } else {
-                Card card = cards.save(new Card(batch, word));
-                history.save(new CardStatusHistory(card, null, card.getStatus()));
-            }
+        List<InAnki> inAnki = new ArrayList<>();
+        boolean ankiChecked = true;
+        try {
+            // Before the transaction, so that none is open while Anki works.
+            inAnki.addAll(findInAnki(words, deck.getLearningLanguage()));
+        } catch (AnkiException e) {
+            // Without Anki, the words can still become cards. Sending them will check again.
+            log.warn("Words were not compared with Anki: {}", e.getMessage());
+            ankiChecked = false;
         }
+        inAnki.forEach(found -> words.remove(found.word()));
 
-        events.publishEvent(new CardsWaiting());
-
-        int created = words.size() - skipped.size();
+        Batch batch = transaction.execute(status -> save(deck, words));
         log.info("Batch {} for deck {}: {} cards created, {} words skipped",
-                batch.getId(), deck.getId(), created, skipped.size());
-        return new BatchCreatedResponse(batch.getId(), deck.getId(), created, skipped);
+                batch.getId(), deck.getId(), words.size(), skipped.size() + inAnki.size());
+        return new BatchCreatedResponse(batch.getId(), deck.getId(), words.size(), skipped, inAnki, ankiChecked);
+    }
+
+    private Batch save(Deck deck, Set<String> words) {
+        Batch batch = batches.save(new Batch(deck));
+        for (String word : words) {
+            Card card = cards.save(new Card(batch, word));
+            history.save(new CardStatusHistory(card, null, card.getStatus()));
+        }
+        events.publishEvent(new CardsWaiting());
+        return batch;
+    }
+
+    private List<InAnki> findInAnki(Set<String> words, String language) {
+        if (words.isEmpty()) {
+            return List.of();
+        }
+        WordMatcher<AnkiNote> matcher = new WordMatcher<>(language);
+        anki.allNotes().forEach(note -> matcher.add(AnkiFormat.plain(note.front()), note));
+        List<InAnki> found = new ArrayList<>();
+        for (String word : words) {
+            matcher.find(word).ifPresent(note -> found.add(
+                    new InAnki(word, AnkiFormat.plain(note.front()), anki.deckOf(note).orElse(null))));
+        }
+        return found;
     }
 
     @Transactional(readOnly = true)

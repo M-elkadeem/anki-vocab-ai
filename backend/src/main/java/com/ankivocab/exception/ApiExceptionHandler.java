@@ -1,6 +1,7 @@
 package com.ankivocab.exception;
 
 import com.ankivocab.client.AiServiceException;
+import com.ankivocab.client.AnkiException;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -36,7 +37,8 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             "uq_users_email", "An account with this email already exists",
             "uq_collections_user_name", "You already have a collection with this name",
             "uq_decks_collection_name", "This collection already has a deck with this name",
-            "uq_cards_user_deck_word", "This deck already has one of these words");
+            "uq_cards_user_deck_word", "This deck already has one of these words",
+            "uq_cards_user_anki_note", "Another card already belongs to this card in Anki");
 
     /** One invalid input field. */
     public record FieldProblem(String field, String message) {
@@ -60,6 +62,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler
     ProblemDetail handle(AiServiceException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
+    }
+
+    @ExceptionHandler
+    ProblemDetail handle(AnkiException e) {
+        return ProblemDetail.forStatusAndDetail(
+                e.isUnreachable() ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.BAD_GATEWAY, e.getMessage());
     }
 
     @ExceptionHandler

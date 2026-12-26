@@ -13,7 +13,7 @@ public enum CardStatus {
     /** Waiting for the user. */
     PENDING_REVIEW,
     APPROVED,
-    /** Sent to Anki (Phase 7). */
+    /** In Anki: sent there, or imported from there. */
     PUSHED,
     REJECTED,
     FAILED;
