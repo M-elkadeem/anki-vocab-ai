@@ -11,5 +11,6 @@ public record BatchResponse(
         Instant createdAt,
         long totalCards,
         @Schema(description = "True when no card is being worked on any more") boolean finished,
+        @Schema(description = "Failed cards that are tried again automatically") long waitingForRetry,
         @Schema(description = "Number of cards per status") Map<CardStatus, Long> cardsPerStatus) {
 }

@@ -14,6 +14,16 @@ public class AnkiException extends RuntimeException {
         return new AnkiException("Anki does not answer. Open Anki on this computer and close its dialogs", true, cause);
     }
 
+    static AnkiException paused() {
+        return new AnkiException("Anki did not answer several times. Open Anki, wait 10 seconds and try again",
+                true, null);
+    }
+
+    static AnkiException notConnected() {
+        return new AnkiException("This server cannot reach your Anki. Use the script anki-sync on your computer",
+                true, null);
+    }
+
     static AnkiException refused(String reason) {
         return new AnkiException("Anki answered: " + reason, false, null);
     }

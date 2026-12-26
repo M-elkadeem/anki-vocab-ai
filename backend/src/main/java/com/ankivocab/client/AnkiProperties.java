@@ -5,5 +5,5 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /** Settings under app.anki. */
 @ConfigurationProperties("app.anki")
-public record AnkiProperties(String url, String noteType, Duration connectTimeout, Duration readTimeout) {
+public record AnkiProperties(boolean enabled, String url, String noteType, Duration connectTimeout, Duration readTimeout) {
 }

@@ -175,6 +175,7 @@ public class CardEditService {
             }
             if (card.getStatus() == CardStatus.FAILED && text.isComplete()) {
                 card.setFailureReason(null);
+                card.setFailedAttempts(0);
                 workflow.move(card, CardStatus.PENDING_REVIEW);
             }
             // Flush now, so that the response contains the new version number.

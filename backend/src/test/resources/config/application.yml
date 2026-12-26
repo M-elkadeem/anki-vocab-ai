@@ -8,5 +8,7 @@ app:
   # Never the real Anki.
   anki:
     url: http://127.0.0.1:9
+  resilience:
+    ai-calls-per-second: 1000
   generation:
     enabled: false
