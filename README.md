@@ -7,6 +7,7 @@ Currently tuned for **German vocabulary** (A1 level): the meaning comes back in 
 ## Features
 
 - **Batch processing** — paste multiple words at once (one per line, or comma-separated), and it processes the whole list automatically
+- **Deck list** — choose one of your real Anki decks in the window, or create a new one; the last deck is remembered
 - **Duplicate detection** — words already in your deck are skipped automatically, no errors
 - **Automatic retries** — handles transient server errors and rate limits with backoff, without stopping the batch
 - **Multiple API keys with fallback** — list several keys in `api_key.txt` (one per line); if one runs out of quota, the script automatically tries the next
@@ -66,7 +67,6 @@ A few settings near the top of the script you can customize:
 
 | Setting | What it does |
 |---|---|
-| `DECK_NAME` | Which Anki deck cards get added to (auto-created if it doesn't exist) |
 | `MODEL_NAME` | Anki note type — `"Basic"` or `"Basic (and reversed card)"` |
 | `MODEL_BY_PROVIDER` | Which specific model to use per provider |
 

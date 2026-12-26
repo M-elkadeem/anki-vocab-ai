@@ -10,7 +10,7 @@ A second, small program next to the Java backend, in `ai-service/`. It runs on p
 | `POST /audio` | text, language | an MP3 |
 | `GET /health` | nothing | whether the service runs, and whether it has a key |
 
-It saves nothing and does not know users or decks. The Java backend does not call it yet. That comes in Phase 6. The original script `anki_vocab_adder.py` is unchanged and still works on its own.
+It saves nothing and does not know users or decks. The Java backend does not call it yet. That comes in Phase 6. The original script `anki_vocab_adder.py` still works on its own.
 
 ## Try it on Windows with IntelliJ
 
