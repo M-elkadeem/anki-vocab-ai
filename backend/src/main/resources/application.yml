@@ -20,6 +20,8 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  # Only this computer can open the page, no other device in the network.
+  address: ${SERVER_ADDRESS:127.0.0.1}
 
 app:
   jwt:
