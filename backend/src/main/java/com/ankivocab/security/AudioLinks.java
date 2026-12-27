@@ -43,7 +43,7 @@ public class AudioLinks {
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(ISSUER)
                 .subject(clip.getId().toString())
-                .expiresAt(now.plus(properties.lifetime()))
+                .expiresAt(now.plus(properties.audioLinkLifetime()))
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         String token = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();

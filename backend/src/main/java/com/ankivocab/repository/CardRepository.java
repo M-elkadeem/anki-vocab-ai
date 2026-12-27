@@ -26,12 +26,12 @@ public interface CardRepository extends JpaRepository<Card, Long> {
     @Query("""
             select c from Card c
             where c.user.id = :userId
-              and (:status is null or c.status = :status)
+              and c.status in :statuses
               and (:deckId is null or c.deck.id = :deckId)
               and (:batchId is null or c.batch.id = :batchId)
             """)
     Page<Card> search(@Param("userId") Long userId,
-                      @Param("status") CardStatus status,
+                      @Param("statuses") Collection<CardStatus> statuses,
                       @Param("deckId") Long deckId,
                       @Param("batchId") Long batchId,
                       Pageable pageable);
@@ -61,6 +61,8 @@ public interface CardRepository extends JpaRepository<Card, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Card c where c.id = :id and c.user.id = :userId")
     Optional<Card> lockByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);
+
+    List<Card> findByDeckIdAndUserIdAndStatusInOrderById(Long deckId, Long userId, Collection<CardStatus> statuses);
 
     List<Card> findByDeckIdAndUserIdAndStatusOrderById(Long deckId, Long userId, CardStatus status);
 

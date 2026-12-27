@@ -21,15 +21,24 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 @EnableConfigurationProperties(JwtProperties.class)
 public class SecurityConfig {
 
+    /** Swagger UI needs the inline styles and the data images. */
+    private static final String PAGE_RULES = "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+            + "img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationEntryPoint entryPoint) {
         return http
                 // CSRF attacks abuse cookies that the browser sends by itself. This API uses no cookies.
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // The browser only runs scripts from this server, so text on a card can never become a program.
+                .headers(headers -> headers.contentSecurityPolicy(policy -> policy.policyDirectives(PAGE_RULES)))
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
+                        // The files of the web page. They contain no data, and the page asks for the login itself.
+                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/app.js", "/style.css", "/icon.svg")
+                        .permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**",
                                 "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml",
                                 "/swagger-ui.html", "/swagger-ui/**").permitAll()

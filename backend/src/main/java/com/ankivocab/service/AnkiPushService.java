@@ -11,7 +11,6 @@ import com.ankivocab.entity.CardStatus;
 import com.ankivocab.entity.Deck;
 import com.ankivocab.exception.ConflictException;
 import com.ankivocab.exception.NotFoundException;
-import com.ankivocab.mapper.ApiMapper;
 import com.ankivocab.repository.CardRepository;
 import com.ankivocab.repository.DeckRepository;
 import com.ankivocab.service.AnkiDelivery.Draft;
@@ -38,11 +37,11 @@ public class AnkiPushService {
     private final OwnCards ownCards;
     private final CurrentUser currentUser;
     private final AnkiDelivery delivery;
-    private final ApiMapper mapper;
+    private final CardResponses responses;
     private final TransactionTemplate transaction;
 
     public AnkiPushService(AnkiClient anki, CardRepository cards, DeckRepository decks, OwnCards ownCards,
-                           CurrentUser currentUser, AnkiDelivery delivery, ApiMapper mapper,
+                           CurrentUser currentUser, AnkiDelivery delivery, CardResponses responses,
                            PlatformTransactionManager transactions) {
         this.anki = anki;
         this.cards = cards;
@@ -50,7 +49,7 @@ public class AnkiPushService {
         this.ownCards = ownCards;
         this.currentUser = currentUser;
         this.delivery = delivery;
-        this.mapper = mapper;
+        this.responses = responses;
         this.transaction = new TransactionTemplate(transactions);
     }
 
@@ -69,7 +68,7 @@ public class AnkiPushService {
         if (problem != null) {
             throw new ConflictException(problem);
         }
-        return inTransaction(() -> mapper.toResponse(ownCards.find(cardId)));
+        return inTransaction(() -> responses.of(ownCards.find(cardId)));
     }
 
     /** Sends all approved cards of a deck. One card with a problem does not stop the others. */

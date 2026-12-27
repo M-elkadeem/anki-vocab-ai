@@ -15,7 +15,6 @@ import com.ankivocab.entity.CardText;
 import com.ankivocab.entity.Deck;
 import com.ankivocab.exception.ConflictException;
 import com.ankivocab.exception.UnusableRequestException;
-import com.ankivocab.mapper.ApiMapper;
 import com.ankivocab.repository.AudioClipRepository;
 import com.ankivocab.repository.CardRepository;
 import com.ankivocab.repository.CardSnapshotRepository;
@@ -47,12 +46,12 @@ public class CardEditService {
     private final CardWorkflow workflow;
     private final AiServiceClient ai;
     private final CardAudio audio;
-    private final ApiMapper mapper;
+    private final CardResponses responses;
     private final TransactionTemplate transaction;
 
     public CardEditService(CardRepository cards, CardSnapshotRepository snapshots, AudioClipRepository clips,
                            OwnCards ownCards, CardWorkflow workflow, AiServiceClient ai, CardAudio audio,
-                           ApiMapper mapper, PlatformTransactionManager transactions) {
+                           CardResponses responses, PlatformTransactionManager transactions) {
         this.cards = cards;
         this.snapshots = snapshots;
         this.clips = clips;
@@ -60,7 +59,7 @@ public class CardEditService {
         this.workflow = workflow;
         this.ai = ai;
         this.audio = audio;
-        this.mapper = mapper;
+        this.responses = responses;
         this.transaction = new TransactionTemplate(transactions);
     }
 
@@ -125,7 +124,7 @@ public class CardEditService {
             card.setSentenceAudio(previous.getSentenceAudio());
             card.setProblem(previous.getProblem());
             snapshots.delete(previous);
-            return mapper.toResponse(cards.saveAndFlush(card));
+            return responses.of(cards.saveAndFlush(card));
         });
     }
 
@@ -179,7 +178,7 @@ public class CardEditService {
                 workflow.move(card, CardStatus.PENDING_REVIEW);
             }
             // Flush now, so that the response contains the new version number.
-            return mapper.toResponse(cards.saveAndFlush(card));
+            return responses.of(cards.saveAndFlush(card));
         });
     }
 

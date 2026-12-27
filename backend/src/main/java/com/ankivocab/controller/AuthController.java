@@ -36,7 +36,7 @@ public class AuthController {
         return service.register(request);
     }
 
-    @Operation(summary = "Log in and get a token for one hour")
+    @Operation(summary = "Log in and get a token for 30 days")
     @SecurityRequirements
     @PostMapping("/login")
     public TokenResponse login(@Valid @RequestBody LoginRequest request) {

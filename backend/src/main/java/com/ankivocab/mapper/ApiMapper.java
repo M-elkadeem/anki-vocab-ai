@@ -30,12 +30,12 @@ public interface ApiMapper {
     @Mapping(target = "collectionId", source = "collection.id")
     DeckResponse toResponse(Deck deck);
 
-    @Mapping(target = "deckId", source = "deck.id")
-    @Mapping(target = "batchId", source = "batch.id")
-    @Mapping(target = "wordAudioUrl", source = "wordAudio")
-    @Mapping(target = "sentenceAudioUrl", source = "sentenceAudio")
-    @Mapping(target = "aiChangesLeft", source = "aiChanges", qualifiedByName = "aiChangesLeft")
-    CardResponse toResponse(Card card);
+    @Mapping(target = "deckId", source = "card.deck.id")
+    @Mapping(target = "batchId", source = "card.batch.id")
+    @Mapping(target = "wordAudioUrl", source = "card.wordAudio")
+    @Mapping(target = "sentenceAudioUrl", source = "card.sentenceAudio")
+    @Mapping(target = "aiChangesLeft", source = "card.aiChanges", qualifiedByName = "aiChangesLeft")
+    CardResponse toResponse(Card card, boolean canUndo);
 
     StatusChangeResponse toResponse(CardStatusHistory change);
 

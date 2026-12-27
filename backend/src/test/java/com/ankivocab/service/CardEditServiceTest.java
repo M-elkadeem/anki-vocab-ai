@@ -28,7 +28,6 @@ import com.ankivocab.entity.CardText;
 import com.ankivocab.entity.LanguageLevel;
 import com.ankivocab.exception.ConflictException;
 import com.ankivocab.exception.UnusableRequestException;
-import com.ankivocab.mapper.ApiMapper;
 import com.ankivocab.repository.AudioClipRepository;
 import com.ankivocab.repository.CardRepository;
 import com.ankivocab.repository.CardSnapshotRepository;
@@ -47,7 +46,7 @@ class CardEditServiceTest {
     private final CardRepository cards = mock();
     private final CardSnapshotRepository snapshots = mock();
     private final AiServiceClient ai = mock();
-    private final ApiMapper mapper = mock();
+    private final CardResponses responses = mock();
     private final CardResponse response = TestCards.response();
     private CardEditService service;
 
@@ -57,10 +56,10 @@ class CardEditServiceTest {
         when(clips.save(any())).thenAnswer(call -> call.getArgument(0));
         when(cards.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
         when(cards.reserveAiChange(1L, 10)).thenReturn(1);
-        when(mapper.toResponse(any(Card.class))).thenReturn(response);
+        when(responses.of(any(Card.class))).thenReturn(response);
         when(ai.speak(any(), any())).thenReturn(new byte[] {9});
         service = new CardEditService(cards, snapshots, clips, new OwnCards(cards, TestCards::user),
-                new CardWorkflow(mock(), event -> { }), ai, new CardAudio(ai), mapper,
+                new CardWorkflow(mock(), event -> { }), ai, new CardAudio(ai), responses,
                 mock(PlatformTransactionManager.class));
     }
 

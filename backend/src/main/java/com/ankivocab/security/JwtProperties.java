@@ -8,7 +8,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /** Settings under app.jwt. The application refuses to start without a strong key. */
 @ConfigurationProperties("app.jwt")
-public record JwtProperties(String secret, Duration lifetime) {
+public record JwtProperties(String secret, Duration lifetime, Duration audioLinkLifetime) {
 
     private static final int MIN_KEY_BYTES = 32;
 

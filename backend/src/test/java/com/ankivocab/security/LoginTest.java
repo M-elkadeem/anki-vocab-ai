@@ -103,13 +103,13 @@ class LoginTest {
     // ---------- login ----------
 
     @Test
-    void tokenFromLoginWorksForOneHour() throws Exception {
+    void tokenFromLoginWorksFor30Days() throws Exception {
         register("anna@example.com", PASSWORD);
 
         login("Anna@Example.com", PASSWORD)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
-                .andExpect(jsonPath("$.expiresIn").value(3600))
+                .andExpect(jsonPath("$.expiresIn").value(30 * 24 * 3600))
                 .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
         mockMvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenOf("anna@example.com")))
                 .andExpect(status().isOk())
@@ -232,7 +232,7 @@ class LoginTest {
     @ParameterizedTest
     @ValueSource(strings = {"change-me", "", "dG9vLXNob3J0", "${JWT_SECRET}"})
     void weakOrMissingKeyStopsTheApplication(String secret) {
-        assertThatThrownBy(() -> new JwtProperties(secret, Duration.ofHours(1)).key())
+        assertThatThrownBy(() -> new JwtProperties(secret, Duration.ofDays(30), Duration.ofHours(1)).key())
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("JWT_SECRET");
     }
