@@ -12,7 +12,7 @@ I learn German with [Anki](https://apps.ankiweb.net/), and making good cards by 
 
 ![From the word to the card in Anki: type a word, the AI writes the card, approve it, send it](docs/images/demo.gif)
 
-**Contents:** [Features](#features) · [Architecture](#architecture) · [The way of a card](#the-way-of-a-card) · [Connection to Anki](#connection-to-anki) · [How the AI is used](#how-the-ai-is-used) · [API](#api) · [Quick start](#quick-start) · [Design decisions](#design-decisions) · [Tests](#tests) · [GitHub Actions](#github-actions) · [Project structure](#project-structure) · [Why I built this](#why-i-built-this) · [Roadmap](#roadmap)
+**Contents:** [Features](#features) · [Architecture](#architecture) · [The way of a card](#the-way-of-a-card) · [Connection to Anki](#connection-to-anki) · [How the AI is used](#how-the-ai-is-used) · [API](#api) · [Quick start](#quick-start) · [Design decisions](#design-decisions) · [Tests](#tests) · [GitHub Actions](#github-actions) · [Project structure](#project-structure) · [![Why I built this](https://img.shields.io/badge/Why_I_built_this-8957e5)](#why-i-built-this) · [Roadmap](#roadmap)
 
 ## Features
 
