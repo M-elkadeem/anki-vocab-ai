@@ -251,13 +251,14 @@ It reads the same `api_key.txt`. You choose the AI with `PROVIDER` at the top of
 
 ## Why I built this
 
-I built this project to deepen my backend skills and to work hands-on with the topics that matter in real systems.
-
-The idea is simple: turn words into flashcards. One small script could do that, and my first version was exactly that. But a script doesn't make you think about what happens when two requests arrive at the same moment, when the AI service goes down, or when one user tries to open another user's data.
-
-Those were the problems I wanted to work on, so I made the project more complex on purpose. Because the idea is easy to understand, I could put my energy into the engineering: security, data modelling, background jobs, concurrency, handling failures, testing, Docker and CI. Each layer gave me a reason to use a topic in practice, not just read about it.
-
-I worked from my own plan and built it layer by layer, using AI as a tool along the way. Next, I want to apply the same ideas to larger systems that scale to many users.
+> [!IMPORTANT]
+> I built this project to deepen my backend skills and to work hands-on with the topics that matter in real systems.
+>
+> The idea is simple: turn words into flashcards. One small script could do that, and my first version was exactly that. But a script doesn't make you think about what happens when two requests arrive at the same moment, when the AI service goes down, or when one user tries to open another user's data.
+>
+> Those were the problems I wanted to work on, so I made the project more complex on purpose. Because the idea is easy to understand, I could put my energy into the engineering: security, data modelling, background jobs, concurrency, handling failures, testing, Docker and CI. Each layer gave me a reason to use a topic in practice, not just read about it.
+>
+> I worked from my own plan and built it layer by layer, using AI as a tool along the way. Next, I want to apply the same ideas to larger systems that scale to many users.
 
 ## Roadmap
 
