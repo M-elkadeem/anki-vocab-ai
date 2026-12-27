@@ -1,3 +1,7 @@
+# Everything:                                docker compose up -d --wait
+# Only what the backend in IntelliJ needs:  docker compose up -d db ai-service
+# After a change in the code, add --build.
+# 127.0.0.1 in front of a port: only this computer can use it, no other device in the network.
 services:
   db:
     image: postgres:16-alpine
@@ -6,7 +10,6 @@ services:
       POSTGRES_USER: ${DB_USER:?copy .env.example to .env first}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?copy .env.example to .env first}
     ports:
-      # Bound to localhost so the database is not reachable from the network.
       - "127.0.0.1:${DB_PORT:-5433}:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
@@ -15,6 +18,49 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  ai-service:
+    build: ai-service
+    environment:
+      AI_PROVIDER: ${AI_PROVIDER:-claude}
+      API_KEY_FILE: /run/secrets/api_key
+    # The key stays in its file. It is only shown to this container, and it is never part of the image.
+    secrets:
+      - api_key
+    ports:
+      - "127.0.0.1:${AI_PORT:-8000}:8000"
+    mem_limit: 256m
+
+  backend:
+    build: backend
+    environment:
+      # In here, the other containers are reached by their names.
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?see .env.example}
+      AI_SERVICE_URL: http://ai-service:8000
+      # Anki does not run in Docker, but on the computer around it.
+      ANKI_URL: http://host.docker.internal:8765
+      ANKI_ENABLED: ${ANKI_ENABLED:-true}
+      ANKI_NOTE_TYPE: ${ANKI_NOTE_TYPE:-Basic}
+    # Docker Desktop knows this name already. Docker on Linux does not.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${SERVER_PORT:-8081}:8081"
+    mem_limit: 512m
+    depends_on:
+      db:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+
+secrets:
+  api_key:
+    file: api_key.txt
 
 volumes:
   db-data:

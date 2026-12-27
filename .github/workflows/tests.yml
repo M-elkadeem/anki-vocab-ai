@@ -1,0 +1,74 @@
+name: Tests
+
+on: push
+
+# The jobs only read the code.
+permissions:
+  contents: read
+
+# A new push stops the run of the push before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Java)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      # Testcontainers starts a real PostgreSQL. After the tests, PIT checks how good they are.
+      - run: ./mvnw -B -ntp verify -Pmutation
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: backend-reports
+          path: |
+            backend/target/surefire-reports
+            backend/target/pit-reports
+          retention-days: 7
+
+  python:
+    name: AI service and Anki script (Python)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: "**/requirements*.txt"
+      - run: pip install -r ai-service/requirements-dev.txt -r anki-sync/requirements.txt
+      # The AI is replaced by a stand-in, so no key is needed.
+      - run: python -m pytest ai-service anki-sync
+
+  start:
+    name: Start everything with Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Make settings that are only used here
+        run: |
+          sed "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -base64 32)|" .env.example > .env
+          echo "not-a-real-key" > api_key.txt
+      - run: docker compose up -d --wait --wait-timeout 180
+      - name: Open the page and create an account
+        run: |
+          curl -fsS http://localhost:8081/ | grep "<title>"
+          curl -fsS -H "Content-Type: application/json" \
+            -d '{"email": "test@example.com", "password": "only-for-this-test"}' \
+            http://localhost:8081/api/auth/register
+      - name: Show what went wrong
+        if: failure()
+        run: docker compose logs
