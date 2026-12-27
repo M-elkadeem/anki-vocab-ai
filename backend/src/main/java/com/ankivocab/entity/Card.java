@@ -76,6 +76,14 @@ public class Card {
     @Column(name = "failure_reason", length = 500)
     private String failureReason;
 
+    /** Failures in a row. */
+    @Column(name = "failed_attempts", nullable = false)
+    private int failedAttempts;
+
+    /** Null if the card is not tried again automatically. */
+    @Column(name = "next_retry_at")
+    private Instant nextRetryAt;
+
     /** The number of the note in Anki. Null if the card is not there. */
     @Column(name = "anki_note_id")
     private Long ankiNoteId;
@@ -234,6 +242,22 @@ public class Card {
 
     public void setFailureReason(String failureReason) {
         this.failureReason = failureReason;
+    }
+
+    public int getFailedAttempts() {
+        return failedAttempts;
+    }
+
+    public void setFailedAttempts(int failedAttempts) {
+        this.failedAttempts = failedAttempts;
+    }
+
+    public Instant getNextRetryAt() {
+        return nextRetryAt;
+    }
+
+    public void setNextRetryAt(Instant nextRetryAt) {
+        this.nextRetryAt = nextRetryAt;
     }
 
     public Long getAnkiNoteId() {

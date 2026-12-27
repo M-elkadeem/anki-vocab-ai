@@ -4,6 +4,7 @@ import com.ankivocab.client.AiServiceClient;
 import com.ankivocab.client.AiServiceClient.GeneratedCard;
 import com.ankivocab.client.AiServiceClient.Languages;
 import com.ankivocab.client.AiServiceException;
+import com.ankivocab.client.Circuits;
 import com.ankivocab.entity.AudioClip;
 import com.ankivocab.entity.Card;
 import com.ankivocab.entity.CardProblem;
@@ -12,6 +13,7 @@ import com.ankivocab.entity.Deck;
 import com.ankivocab.repository.AudioClipRepository;
 import com.ankivocab.repository.CardRepository;
 import com.ankivocab.service.CardAudio.Sound;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -30,6 +32,8 @@ public class GenerationService {
 
     private static final Logger log = LoggerFactory.getLogger(GenerationService.class);
 
+    private static final int CARDS_PER_RETRY = 100;
+
     /** What a worker needs to know about its card. The missing parts are null. */
     private record Job(Long cardId, String word, Languages languages, boolean hasText,
                        String spokenWord, String sentence, boolean hasWordAudio, boolean hasSentenceAudio) {
@@ -40,15 +44,20 @@ public class GenerationService {
     private final CardWorkflow workflow;
     private final AiServiceClient ai;
     private final CardAudio audio;
+    private final Circuits circuits;
+    private final RetryPlan retries;
     private final TransactionTemplate transaction;
 
     public GenerationService(CardRepository cards, AudioClipRepository clips, CardWorkflow workflow,
-                             AiServiceClient ai, CardAudio audio, PlatformTransactionManager transactions) {
+                             AiServiceClient ai, CardAudio audio, Circuits circuits, RetryPlan retries,
+                             PlatformTransactionManager transactions) {
         this.cards = cards;
         this.clips = clips;
         this.workflow = workflow;
         this.ai = ai;
         this.audio = audio;
+        this.circuits = circuits;
+        this.retries = retries;
         this.transaction = new TransactionTemplate(transactions);
     }
 
@@ -63,6 +72,23 @@ public class GenerationService {
         return recovered == null ? 0 : recovered;
     }
 
+    /** Puts failed cards back in the queue when their pause is over. */
+    public int retryDueCards() {
+        if (!circuits.aiAcceptsCalls()) {
+            return 0;
+        }
+        Integer retried = transaction.execute(status -> {
+            List<Card> due = cards.lockCardsToRetry(CARDS_PER_RETRY);
+            due.forEach(card -> workflow.move(card, CardStatus.NEW));
+            return due.size();
+        });
+        return retried == null ? 0 : retried;
+    }
+
+    public boolean hasWaitingCards() {
+        return cards.existsByStatus(CardStatus.NEW);
+    }
+
     /** Works on the next waiting card. Returns false if there is none. */
     public boolean processNext() {
         Optional<Job> next = transaction.execute(status -> claimNext());
@@ -74,10 +100,10 @@ public class GenerationService {
             generate(job);
         } catch (AiServiceException e) {
             log.warn("Card {} failed: {}", job.cardId(), e.getMessage());
-            fail(job, e.getMessage());
+            fail(job, e.getMessage(), e.isRetryable(), e.isPaused());
         } catch (RuntimeException e) {
             log.error("Card {} failed", job.cardId(), e);
-            fail(job, "Something went wrong. The log of the backend has the details");
+            fail(job, "Something went wrong. The log of the backend has the details", true, false);
         }
         return true;
     }
@@ -104,6 +130,7 @@ public class GenerationService {
             GeneratedCard generated = ai.generate(job.word(), job.languages());
             if (!generated.knownWord()) {
                 change(job, card -> {
+                    card.setFailedAttempts(0);
                     card.setProblem(CardProblem.UNKNOWN_WORD);
                     card.setSuggestion(generated.suggestion());
                     workflow.move(card, CardStatus.PENDING_REVIEW);
@@ -113,6 +140,7 @@ public class GenerationService {
             spokenWord = generated.spokenWord();
             sentence = generated.exampleSentence();
             change(job, card -> {
+                card.setFailedAttempts(0);
                 card.setText(generated.text());
                 card.setSpokenWord(generated.spokenWord());
                 workflow.move(card, CardStatus.GENERATED);
@@ -135,10 +163,20 @@ public class GenerationService {
         });
     }
 
-    private void fail(Job job, String reason) {
+    private void fail(Job job, String reason, boolean retryable, boolean notTried) {
         change(job, card -> {
             card.setFailureReason(reason.length() <= 500 ? reason : reason.substring(0, 500));
             workflow.move(card, CardStatus.FAILED);
+            if (notTried) {
+                // The card did nothing wrong, so this does not count as a failure.
+                card.setNextRetryAt(Instant.now().plus(retries.pauseWhileAiIsPaused()));
+                return;
+            }
+            card.setFailedAttempts(card.getFailedAttempts() + 1);
+            if (retryable) {
+                retries.pauseAfter(card.getFailedAttempts())
+                        .ifPresent(pause -> card.setNextRetryAt(Instant.now().plus(pause)));
+            }
         });
     }
 

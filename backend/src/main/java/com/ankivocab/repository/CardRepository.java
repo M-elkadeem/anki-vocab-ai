@@ -59,8 +59,8 @@ public interface CardRepository extends JpaRepository<Card, Long> {
 
     /** Another transaction that asks for the same lock waits until this one has ended. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select c from Card c where c.id = :id")
-    Optional<Card> lockById(@Param("id") Long id);
+    @Query("select c from Card c where c.id = :id and c.user.id = :userId")
+    Optional<Card> lockByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);
 
     List<Card> findByDeckIdAndUserIdAndStatusOrderById(Long deckId, Long userId, CardStatus status);
 
@@ -71,6 +71,17 @@ public interface CardRepository extends JpaRepository<Card, Long> {
 
     @Query("select c.normalizedWord from Card c where c.deck.id = :deckId")
     List<String> findWords(@Param("deckId") Long deckId);
+
+    /** Failed cards whose pause is over. Another program that takes the same cards does not get in the way. */
+    @Query(value = """
+            select * from cards where status = 'FAILED' and next_retry_at <= now()
+            order by next_retry_at limit :limit for update skip locked
+            """, nativeQuery = true)
+    List<Card> lockCardsToRetry(@Param("limit") int limit);
+
+    long countByBatchIdAndUserIdAndStatusAndNextRetryAtNotNull(Long batchId, Long userId, CardStatus status);
+
+    boolean existsByStatus(CardStatus status);
 
     /** Counts one AI change. Returns 0 if the card is at the limit. */
     @Transactional

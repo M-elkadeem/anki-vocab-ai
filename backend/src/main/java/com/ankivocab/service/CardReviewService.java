@@ -69,6 +69,7 @@ public class CardReviewService {
         if (!canBeRetried(card)) {
             throw new ConflictException("Nothing is missing on this card. To get another text, ask the AI for a new version");
         }
+        card.setFailedAttempts(0);
         return move(card, CardStatus.NEW);
     }
 
@@ -106,7 +107,10 @@ public class CardReviewService {
     /** Tries all cards of a batch again that failed or have no audio. */
     public RetryResponse retryAll(Long batchId) {
         List<Card> toRetry = cardsOf(batchId).stream().filter(CardReviewService::canBeRetried).toList();
-        toRetry.forEach(card -> workflow.move(card, CardStatus.NEW));
+        toRetry.forEach(card -> {
+            card.setFailedAttempts(0);
+            workflow.move(card, CardStatus.NEW);
+        });
         return new RetryResponse(toRetry.size());
     }
 

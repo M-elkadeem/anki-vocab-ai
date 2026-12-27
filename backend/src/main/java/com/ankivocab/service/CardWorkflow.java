@@ -30,6 +30,7 @@ public class CardWorkflow {
             throw new ConflictException("A card with status " + current + " cannot become " + next);
         }
         card.setStatus(next);
+        card.setNextRetryAt(null);
         history.save(new CardStatusHistory(card, current, next));
         if (next == CardStatus.NEW) {
             events.publishEvent(new CardsWaiting());

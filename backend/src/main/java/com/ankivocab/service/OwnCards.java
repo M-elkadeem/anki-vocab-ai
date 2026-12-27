@@ -21,4 +21,10 @@ class OwnCards {
         return cards.findByIdAndUserId(id, currentUser.get().getId())
                 .orElseThrow(() -> new NotFoundException("Card", id));
     }
+
+    /** Makes parallel requests for the same card wait. Call this first, or the status could be an old one. */
+    Card lock(Long id) {
+        return cards.lockByIdAndUserId(id, currentUser.get().getId())
+                .orElseThrow(() -> new NotFoundException("Card", id));
+    }
 }

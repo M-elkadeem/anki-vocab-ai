@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.ankivocab.FakeAiService;
 import com.ankivocab.FakeAiService.Call;
 import com.ankivocab.TestcontainersConfiguration;
+import com.ankivocab.client.Circuits;
 import com.ankivocab.entity.User;
 import com.ankivocab.repository.UserRepository;
 import com.ankivocab.security.JwtService;
@@ -63,6 +64,7 @@ class WorkflowTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private UserRepository users;
     @Autowired private JwtService jwtService;
+    @Autowired private Circuits circuits;
     @Autowired private GenerationWorkers workers;
 
     private MockMvc mockMvc;
@@ -71,6 +73,7 @@ class WorkflowTest {
     @BeforeEach
     void startWithAnEmptyDeck() {
         AI.reset();
+        circuits.reset();
         jdbc.execute("truncate users, audio_clips cascade");
         mockMvc = mockMvcFor("anna@example.com");
         Long userId = jdbc.queryForObject("select id from users", Long.class);

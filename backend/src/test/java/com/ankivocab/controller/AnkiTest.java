@@ -8,15 +8,18 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ankivocab.FakeAnki;
 import com.ankivocab.FakeAnki.Note;
 import com.ankivocab.TestcontainersConfiguration;
+import com.ankivocab.client.Circuits;
 import com.ankivocab.entity.User;
 import com.ankivocab.repository.UserRepository;
 import com.ankivocab.security.JwtService;
+import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.concurrent.Callable;
@@ -58,6 +61,7 @@ class AnkiTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private UserRepository users;
     @Autowired private JwtService jwtService;
+    @Autowired private Circuits circuits;
 
     private MockMvc mockMvc;
     private long deckId;
@@ -65,6 +69,7 @@ class AnkiTest {
     @BeforeEach
     void startWithAnEmptyDeck() {
         ANKI.reset();
+        circuits.reset();
         jdbc.execute("truncate users, audio_clips cascade");
         mockMvc = mockMvcFor("anna@example.com");
         deckId = createDeck("anna@example.com", "Lektion 7");
@@ -338,6 +343,123 @@ class AnkiTest {
         assertThat(jdbc.queryForObject("select count(*) from cards", Long.class)).isEqualTo(1);
     }
 
+    // ---------- repeated requests ----------
+
+    @Test
+    void repeatedRequestWithTheSameKeyGetsTheSameAnswer() throws Exception {
+        String haus = "{\"deckId\": " + deckId + ", \"words\": [\"Haus\"]}";
+        String first = submit("key-1", haus).andExpect(status().isAccepted())
+                .andExpect(header().string("Idempotency-Replayed", "false"))
+                .andExpect(jsonPath("$.createdCards").value(1)).andReturn().getResponse().getContentAsString();
+
+        assertThat(submit("key-1", haus).andExpect(status().isAccepted())
+                .andExpect(header().string("Idempotency-Replayed", "true"))
+                .andReturn().getResponse().getContentAsString()).isEqualTo(first);
+        submit("key-1", haus.replace("Haus", "Hund")).andExpect(status().is(422));
+        submit("key-2", haus).andExpect(jsonPath("$.skippedWords", contains("Haus")));
+        submit("a b", haus).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("idempotencyKey"));
+        assertThat(jdbc.queryForObject("select count(*) from batches", Long.class)).isEqualTo(2);
+
+        // Another user can use the same key.
+        mockMvc = mockMvcFor("ben@example.com");
+        submit("key-1", haus).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void failedRequestDoesNotUseUpItsKey() throws Exception {
+        card("Haus", "APPROVED", null);
+        chooseDeck("Default", false);
+        ANKI.closed = true;
+        sendDeck("key-1").andExpect(status().isServiceUnavailable());
+        ANKI.closed = false;
+        sendDeck("key-1").andExpect(jsonPath("$.sent").value(1));
+        sendDeck("key-1").andExpect(jsonPath("$.sent").value(1))
+                .andExpect(header().string("Idempotency-Replayed", "true"));
+        sendDeck("key-2").andExpect(jsonPath("$.sent").value(0));
+    }
+
+    @Test
+    void sameKeyManyTimesAtOnceDoesTheWorkOnce() throws Exception {
+        String haus = "{\"deckId\": " + deckId + ", \"words\": [\"Haus\"]}";
+        Callable<Integer> click = () -> submit("key-1", haus).andReturn().getResponse().getStatus();
+        try (ExecutorService threads = Executors.newFixedThreadPool(8)) {
+            for (Future<Integer> answer : threads.invokeAll(Collections.nCopies(8, click))) {
+                // The stored answer, or "still being processed".
+                assertThat(answer.get()).isIn(202, 409);
+            }
+        }
+        assertThat(jdbc.queryForObject("select count(*) from batches", Long.class)).isEqualTo(1);
+        submit("key-1", haus).andExpect(jsonPath("$.createdCards").value(1));
+    }
+
+    @Test
+    void requestThatWasCutOffCanBeRepeatedAfterFiveMinutes() throws Exception {
+        String haus = "{\"deckId\": " + deckId + ", \"words\": [\"Haus\"]}";
+        submit("key-1", haus);
+        jdbc.update("update idempotency_keys set response = null");
+        submit("key-1", haus).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("still being processed")));
+        jdbc.update("update idempotency_keys set created_at = now() - interval '6 minutes'");
+        submit("key-1", haus).andExpect(status().isAccepted()).andExpect(jsonPath("$.skippedWords", contains("Haus")));
+    }
+
+    // ---------- circuit breaker ----------
+
+    @Test
+    void ankiIsLeftAloneAfterSeveralFailures() throws Exception {
+        ANKI.closed = true;
+        for (int i = 0; i < 4; i++) {
+            mockMvc.perform(get("/api/anki/decks")).andExpect(jsonPath("$.detail", containsString("does not answer")));
+        }
+        mockMvc.perform(get("/api/anki/decks")).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.detail", containsString("several times")));
+        mockMvc.perform(get("/api/status")).andExpect(jsonPath("$.anki").value("PAUSED"))
+                .andExpect(jsonPath("$.aiText").value("OK"));
+    }
+
+    // ---------- sync script ----------
+
+    @Test
+    void syncPlanUsesTheSameRulesAsSending() throws Exception {
+        long haus = card("Haus", "APPROVED", "sound of Haus");
+        long hund = card("Hund", "APPROVED", null);
+        card("Katze", "PENDING_REVIEW", null);
+        syncPlan("").andExpect(jsonPath("$.toAdd", empty()))
+                .andExpect(jsonPath("$.notSent[0].reason", containsString("No deck in Anki is chosen")));
+        chooseDeck("Test", true);
+        ANKI.actions.clear();
+
+        String plan = syncPlan("{\"id\": 1, \"deck\": \"Lektion 3\", \"fields\": [\"der Hund\", \"dog\"]}")
+                .andExpect(jsonPath("$.toAdd[*].cardId", contains((int) haus)))
+                .andExpect(jsonPath("$.toAdd[0].ankiDeck").value("Test"))
+                .andExpect(jsonPath("$.toAdd[0].sounds.length()").value(2))
+                .andExpect(jsonPath("$.notSent[0].cardId").value(hund))
+                .andExpect(jsonPath("$.notSent[0].reason").value("Anki already has \"der Hund\" in the deck \"Lektion 3\""))
+                .andReturn().getResponse().getContentAsString();
+        // The server does not talk to Anki itself.
+        assertThat(ANKI.actions).isEmpty();
+
+        syncResult(haus, 77).andExpect(status().isNoContent());
+        syncResult(haus, 77).andExpect(status().isNoContent());
+        syncResult(hund - 1000, 78).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/cards/{id}", haus)).andExpect(jsonPath("$.status").value("PUSHED"))
+                .andExpect(jsonPath("$.ankiNoteId").value(77));
+
+        // The note was added, but the report to the server got lost.
+        jdbc.update("update cards set status = 'APPROVED', anki_note_id = null where id = ?", haus);
+        String front = JsonPath.read(plan, "$.toAdd[0].front");
+        String back = JsonPath.read(plan, "$.toAdd[0].back");
+        syncPlan("{\"id\": 77, \"deck\": \"Test\", \"fields\": [\"" + front + "\", \"" + back + "\"]}")
+                .andExpect(jsonPath("$.toAdd[*].cardId", contains((int) hund)))
+                .andExpect(jsonPath("$.alreadyThere").value(1));
+        mockMvc.perform(get("/api/cards/{id}", haus)).andExpect(jsonPath("$.ankiNoteId").value(77));
+
+        mockMvc = mockMvcFor("ben@example.com");
+        syncPlan("").andExpect(jsonPath("$.toAdd", empty())).andExpect(jsonPath("$.notSent", empty()));
+        syncResult(hund, 79).andExpect(status().isNotFound());
+    }
+
     // ---------- ownership ----------
 
     @Test
@@ -390,6 +512,22 @@ class AnkiTest {
 
     private ResultActions sendDeck() throws Exception {
         return mockMvc.perform(post("/api/decks/{id}/send-to-anki", deckId));
+    }
+
+    private ResultActions sendDeck(String key) throws Exception {
+        return mockMvc.perform(post("/api/decks/{id}/send-to-anki", deckId).header("Idempotency-Key", key));
+    }
+
+    private ResultActions submit(String key, String json) throws Exception {
+        return send(post("/api/batches").header("Idempotency-Key", key), json);
+    }
+
+    private ResultActions syncPlan(String notes) throws Exception {
+        return send(post("/api/sync/plan"), "{\"notes\": [" + notes + "]}");
+    }
+
+    private ResultActions syncResult(long cardId, long noteId) throws Exception {
+        return send(post("/api/sync/result"), "{\"cardId\": " + cardId + ", \"ankiNoteId\": " + noteId + "}");
     }
 
     private ResultActions sendCard(long id) throws Exception {

@@ -29,6 +29,7 @@ public class FakeAiService {
     public volatile boolean aiDown;
     public volatile boolean audioDown;
     public volatile boolean noVoice;
+    public volatile boolean refuse;
     public volatile long delayMillis;
     /** Runs while the AI "thinks" about a revision. */
     public volatile Runnable duringRevision;
@@ -61,6 +62,7 @@ public class FakeAiService {
         aiDown = false;
         audioDown = false;
         noVoice = false;
+        refuse = false;
         delayMillis = 0;
         duringRevision = null;
     }
@@ -94,6 +96,9 @@ public class FakeAiService {
     private void generate(HttpExchange exchange, String word) throws IOException {
         if (aiDown) {
             json(exchange, 503, DOWN);
+        } else if (refuse) {
+            json(exchange, 422, """
+                    {"detail": "The AI refused this word", "code": "ai_refused", "retryable": false}""");
         } else if (word.equals("Huas")) {
             json(exchange, 200, "{\"knownWord\": false, \"suggestion\": \"Haus\"}");
         } else if (word.equals("xqzt")) {

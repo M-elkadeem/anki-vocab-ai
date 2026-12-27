@@ -1,5 +1,7 @@
 package com.ankivocab.client;
 
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import java.net.http.HttpClient;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -33,8 +35,10 @@ public class AnkiClient {
     private final RestClient http;
     private final JsonMapper json;
     private final String noteType;
+    private final boolean enabled;
+    private final CircuitBreaker circuit;
 
-    public AnkiClient(AnkiProperties properties, JsonMapper json) {
+    public AnkiClient(AnkiProperties properties, JsonMapper json, Circuits circuits) {
         HttpClient client = HttpClient.newBuilder()
                 .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(properties.connectTimeout())
@@ -44,6 +48,13 @@ public class AnkiClient {
         this.http = RestClient.builder().baseUrl(properties.url()).requestFactory(factory).build();
         this.json = json;
         this.noteType = properties.noteType();
+        this.enabled = properties.enabled();
+        this.circuit = circuits.anki();
+    }
+
+    /** False on a server that is not the computer with Anki. */
+    public boolean isEnabled() {
+        return enabled;
     }
 
     public List<String> deckNames() {
@@ -134,6 +145,17 @@ public class AnkiClient {
     }
 
     private JsonNode call(String action, Map<String, Object> params) {
+        if (!enabled) {
+            throw AnkiException.notConnected();
+        }
+        try {
+            return circuit.executeSupplier(() -> send(action, params));
+        } catch (CallNotPermittedException e) {
+            throw AnkiException.paused();
+        }
+    }
+
+    private JsonNode send(String action, Map<String, Object> params) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("action", action);
         body.put("version", API_VERSION);

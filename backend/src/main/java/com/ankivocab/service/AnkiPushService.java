@@ -6,7 +6,6 @@ import com.ankivocab.client.AnkiNote;
 import com.ankivocab.dto.CardResponse;
 import com.ankivocab.dto.SendToAnkiResponse;
 import com.ankivocab.dto.SendToAnkiResponse.NotSent;
-import com.ankivocab.entity.AudioClip;
 import com.ankivocab.entity.Card;
 import com.ankivocab.entity.CardStatus;
 import com.ankivocab.entity.Deck;
@@ -15,10 +14,9 @@ import com.ankivocab.exception.NotFoundException;
 import com.ankivocab.mapper.ApiMapper;
 import com.ankivocab.repository.CardRepository;
 import com.ankivocab.repository.DeckRepository;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import com.ankivocab.service.AnkiDelivery.Draft;
+import com.ankivocab.service.AnkiDelivery.Sound;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -34,29 +32,24 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class AnkiPushService {
 
-    /** A copy of the card, so that no transaction is open while Anki works. */
-    private record Draft(Long cardId, Long userId, String word, String front, String back,
-                         String wordFile, byte[] wordMp3, String sentenceFile, byte[] sentenceMp3) {
-    }
-
     private final AnkiClient anki;
     private final CardRepository cards;
     private final DeckRepository decks;
     private final OwnCards ownCards;
     private final CurrentUser currentUser;
-    private final CardWorkflow workflow;
+    private final AnkiDelivery delivery;
     private final ApiMapper mapper;
     private final TransactionTemplate transaction;
 
     public AnkiPushService(AnkiClient anki, CardRepository cards, DeckRepository decks, OwnCards ownCards,
-                           CurrentUser currentUser, CardWorkflow workflow, ApiMapper mapper,
+                           CurrentUser currentUser, AnkiDelivery delivery, ApiMapper mapper,
                            PlatformTransactionManager transactions) {
         this.anki = anki;
         this.cards = cards;
         this.decks = decks;
         this.ownCards = ownCards;
         this.currentUser = currentUser;
-        this.workflow = workflow;
+        this.delivery = delivery;
         this.mapper = mapper;
         this.transaction = new TransactionTemplate(transactions);
     }
@@ -109,13 +102,7 @@ public class AnkiPushService {
 
     /** Returns null if the card is in Anki now, or else the reason why not. */
     private String send(Long cardId, String ankiDeck, WordMatcher<AnkiNote> inAnki) {
-        Optional<Draft> approved = inTransaction(() -> {
-            Card card = ownCards.find(cardId);
-            if (card.getStatus() != CardStatus.APPROVED && card.getStatus() != CardStatus.PUSHED) {
-                throw new ConflictException("The card is not approved any more");
-            }
-            return card.getStatus() == CardStatus.APPROVED ? Optional.of(toDraft(card)) : Optional.empty();
-        });
+        Optional<Draft> approved = delivery.draft(cardId);
         if (approved.isEmpty()) {
             return null; // A parallel request was faster.
         }
@@ -124,15 +111,11 @@ public class AnkiPushService {
         if (sameWord.isPresent()) {
             return connectOrExplain(draft, sameWord.get());
         }
-        if (draft.wordMp3() != null) {
-            anki.storeSound(draft.wordFile(), draft.wordMp3());
-        }
-        if (draft.sentenceMp3() != null) {
-            anki.storeSound(draft.sentenceFile(), draft.sentenceMp3());
-        }
+        storeSound(draft.wordSound());
+        storeSound(draft.sentenceSound());
         Optional<Long> added = anki.addNote(ankiDeck, draft.front(), draft.back());
         if (added.isPresent()) {
-            markAsPushed(draft, added.get());
+            delivery.markAsPushed(cardId, added.get());
             return null;
         }
         // Another request added it a moment ago, for example after a double click.
@@ -145,59 +128,23 @@ public class AnkiPushService {
     }
 
     private String connectOrExplain(Draft draft, AnkiNote note) {
-        boolean sameContent = note.fields().size() == 2
-                && AnkiFormat.plain(note.front()).equals(AnkiFormat.plain(draft.front()))
-                && AnkiFormat.plain(note.fields().get(1)).equals(AnkiFormat.plain(draft.back()));
-        if (sameContent && !cards.existsByUserIdAndAnkiNoteIdAndIdNot(draft.userId(), note.id(), draft.cardId())) {
-            markAsPushed(draft, note.id());
+        if (delivery.isSameCard(draft, note)) {
+            delivery.markAsPushed(draft.cardId(), note.id());
             return null;
         }
-        return "Anki already has \"" + AnkiFormat.plain(note.front()) + "\""
-                + anki.deckOf(note).map(deck -> " in the deck \"" + deck + "\"").orElse("");
+        return AnkiDelivery.alreadyThere(note, anki.deckOf(note).orElse(null));
     }
 
-    private void markAsPushed(Draft draft, long noteId) {
-        transaction.executeWithoutResult(status -> {
-            // The lock makes a parallel request wait, so that it sees the new status.
-            Card card = cards.lockById(draft.cardId()).orElseThrow();
-            if (card.getStatus() != CardStatus.PUSHED) {
-                workflow.move(card, CardStatus.PUSHED);
-                card.setAnkiNoteId(noteId);
-            }
-        });
+    private void storeSound(Sound sound) {
+        if (sound != null) {
+            anki.storeSound(sound.file(), sound.clip().getMp3());
+        }
     }
 
     private WordMatcher<AnkiNote> readAnki(Deck deck) {
         WordMatcher<AnkiNote> matcher = new WordMatcher<>(deck.getLearningLanguage());
         anki.allNotes().forEach(note -> matcher.add(AnkiFormat.plain(note.front()), note));
         return matcher;
-    }
-
-    private static Draft toDraft(Card card) {
-        byte[] wordMp3 = mp3(card.getWordAudio());
-        byte[] sentenceMp3 = mp3(card.getSentenceAudio());
-        String wordFile = fileName(wordMp3);
-        String sentenceFile = fileName(sentenceMp3);
-        return new Draft(card.getId(), card.getUser().getId(), card.getWord(),
-                AnkiFormat.front(card.getWord(), wordFile), AnkiFormat.back(card.getText(), sentenceFile),
-                wordFile, wordMp3, sentenceFile, sentenceMp3);
-    }
-
-    private static byte[] mp3(AudioClip clip) {
-        return clip == null ? null : clip.getMp3();
-    }
-
-    /** The name comes from the content, so a file can never replace a different one in Anki. */
-    private static String fileName(byte[] mp3) {
-        if (mp3 == null) {
-            return null;
-        }
-        try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest(mp3);
-            return "anki_vocab_ai_" + HexFormat.of().formatHex(hash, 0, 16) + ".mp3";
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
     }
 
     private static String requireAnkiDeck(Deck deck) {

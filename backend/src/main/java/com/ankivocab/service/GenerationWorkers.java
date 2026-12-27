@@ -84,6 +84,16 @@ public class GenerationWorkers implements SmartLifecycle {
     }
 
     /**
+     * Called regularly. A card can be missed if another request locks its row for a moment just when the
+     * workers look, because they pass over locked rows. Without this, it would wait until the next batch.
+     */
+    void lookForMissedCards() {
+        if (running && generation.hasWaitingCards()) {
+            wakeUp();
+        }
+    }
+
+    /**
      * Discarding a task is safe here. It only happens when the queue is full, so another task has not
      * started yet, and that one will find the new cards.
      */

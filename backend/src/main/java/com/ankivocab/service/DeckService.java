@@ -52,6 +52,11 @@ public class DeckService {
         Deck deck = decks.findByIdAndUserId(id, currentUser.get().getId())
                 .orElseThrow(() -> new NotFoundException("Deck", id));
         String wanted = request.ankiDeck().strip();
+        if (!anki.isEnabled()) {
+            // Nobody can check the name here. The script anki-sync asks before it creates a deck.
+            deck.setAnkiDeck(wanted);
+            return mapper.toResponse(decks.save(deck));
+        }
         List<String> existing = anki.deckNames();
         // Anki does not allow "Test" next to "test", so this is the same deck.
         String name = existing.stream().filter(wanted::equalsIgnoreCase).findFirst().orElse(null);

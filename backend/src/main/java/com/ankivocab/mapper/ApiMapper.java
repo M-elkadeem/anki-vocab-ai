@@ -15,6 +15,7 @@ import com.ankivocab.service.CardEditService;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingConstants;
+import org.mapstruct.Named;
 import org.mapstruct.ReportingPolicy;
 
 /** Turns entities into API responses. The build fails if a response field has no source. */
@@ -33,11 +34,13 @@ public interface ApiMapper {
     @Mapping(target = "batchId", source = "batch.id")
     @Mapping(target = "wordAudioUrl", source = "wordAudio")
     @Mapping(target = "sentenceAudioUrl", source = "sentenceAudio")
-    @Mapping(target = "aiChangesLeft", source = "aiChanges")
+    @Mapping(target = "aiChangesLeft", source = "aiChanges", qualifiedByName = "aiChangesLeft")
     CardResponse toResponse(Card card);
 
     StatusChangeResponse toResponse(CardStatusHistory change);
 
+    /** Named, or MapStruct would use it for every number of the card. */
+    @Named("aiChangesLeft")
     default int aiChangesLeft(int used) {
         return CardEditService.MAX_AI_CHANGES - used;
     }

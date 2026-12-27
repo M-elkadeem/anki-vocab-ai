@@ -134,6 +134,7 @@ public class BatchService {
         boolean finished = perStatus.entrySet().stream()
                 .noneMatch(entry -> entry.getKey().isInProgress() && entry.getValue() > 0);
         return new BatchResponse(
-                batch.getId(), batch.getDeck().getId(), batch.getCreatedAt(), total, finished, perStatus);
+                batch.getId(), batch.getDeck().getId(), batch.getCreatedAt(), total, finished,
+                cards.countByBatchIdAndUserIdAndStatusAndNextRetryAtNotNull(id, userId, CardStatus.FAILED), perStatus);
     }
 }
