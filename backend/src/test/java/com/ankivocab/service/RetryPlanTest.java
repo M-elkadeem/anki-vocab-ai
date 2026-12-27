@@ -22,6 +22,13 @@ class RetryPlanTest {
     }
 
     @Test
+    void veryShortPausesWorkToo() {
+        RetryPlan fast = new RetryPlan(new RetryProperties(
+                Duration.ofMillis(1), 1, Duration.ofMillis(1), 6, Duration.ofSeconds(5)));
+        assertThat(fast.pauseWhileAiIsPaused()).isEqualTo(Duration.ofMillis(1));
+    }
+
+    @Test
     void givesUpAfterSixFailures() {
         assertThat(plan.pauseAfter(6)).isEmpty();
     }

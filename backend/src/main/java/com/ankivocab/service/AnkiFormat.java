@@ -47,9 +47,12 @@ final class AnkiFormat {
         return file == null ? "" : " [sound:" + file + "]";
     }
 
-    /** The AI and the user write plain text, so "<" must not become HTML in Anki. */
+    /**
+     * The AI and the user write plain text, so "<" must not become HTML in Anki. A "[" would start a command
+     * such as "[sound:...]" or "[latex]".
+     */
     private static String escape(String text) {
-        return HtmlUtils.htmlEscape(text, "UTF-8");
+        return HtmlUtils.htmlEscape(text, "UTF-8").replace("[", "&#91;");
     }
 
     private static String emptyToNull(String text) {

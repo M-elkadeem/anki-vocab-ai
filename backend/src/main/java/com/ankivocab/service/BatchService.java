@@ -71,9 +71,8 @@ public class BatchService {
 
         Set<String> words = new LinkedHashSet<>();
         request.words().forEach(word -> words.add(WordNormalizer.normalize(word)));
-        Set<String> existing = cards.findExistingWords(deck.getId(), words);
-        List<String> skipped = words.stream().filter(existing::contains).toList();
-        words.removeAll(existing);
+        List<String> skipped = new ArrayList<>();
+        skipExisting(deck, words, skipped);
 
         List<InAnki> inAnki = new ArrayList<>();
         boolean ankiChecked = true;
@@ -87,10 +86,23 @@ public class BatchService {
         }
         inAnki.forEach(found -> words.remove(found.word()));
 
-        Batch batch = transaction.execute(status -> save(deck, words));
+        Batch batch = transaction.execute(status -> {
+            // Parallel batches for the same deck wait here for each other. A word that another one has saved
+            // since the first check is skipped. Without this, the whole batch would fail.
+            decks.lockById(deck.getId());
+            skipExisting(deck, words, skipped);
+            return save(deck, words);
+        });
         log.info("Batch {} for deck {}: {} cards created, {} words skipped",
                 batch.getId(), deck.getId(), words.size(), skipped.size() + inAnki.size());
         return new BatchCreatedResponse(batch.getId(), deck.getId(), words.size(), skipped, inAnki, ankiChecked);
+    }
+
+    /** Moves the words that the deck already has to the list of skipped words. */
+    private void skipExisting(Deck deck, Set<String> words, List<String> skipped) {
+        Set<String> existing = cards.findExistingWords(deck.getId(), words);
+        words.stream().filter(existing::contains).forEach(skipped::add);
+        words.removeAll(existing);
     }
 
     private Batch save(Deck deck, Set<String> words) {
