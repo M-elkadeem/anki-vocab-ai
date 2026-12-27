@@ -18,6 +18,11 @@
 		<mapstruct.version>1.7.0</mapstruct.version>
 		<springdoc.version>3.2.0</springdoc.version>
 		<resilience4j.version>2.4.0</resilience4j.version>
+		<wiremock.version>3.13.3</wiremock.version>
+		<jqwik.version>1.9.3</jqwik.version>
+		<pitest.version>1.31.1</pitest.version>
+		<!-- Memory limit of the tests. -->
+		<argLine>-Xmx400m</argLine>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -118,6 +123,18 @@
 			<artifactId>testcontainers-postgresql</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<dependency>
+			<groupId>org.wiremock</groupId>
+			<artifactId>wiremock-standalone</artifactId>
+			<version>${wiremock.version}</version>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>net.jqwik</groupId>
+			<artifactId>jqwik</artifactId>
+			<version>${jqwik.version}</version>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 
 	<build>
@@ -148,5 +165,70 @@
 			</plugin>
 		</plugins>
 	</build>
+
+	<profiles>
+		<!-- mvnw verify -Pmutation: all tests, and then PIT checks how good the fast tests are. -->
+		<profile>
+			<id>mutation</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.pitest</groupId>
+						<artifactId>pitest-maven</artifactId>
+						<version>${pitest.version}</version>
+						<executions>
+							<execution>
+								<phase>verify</phase>
+								<goals>
+									<goal>mutationCoverage</goal>
+								</goals>
+							</execution>
+						</executions>
+						<configuration>
+							<!-- The core rules. Tests that start Spring or a database would take hours here. -->
+							<targetClasses>
+								<param>com.ankivocab.entity.CardStatus</param>
+								<param>com.ankivocab.entity.WordNormalizer</param>
+								<param>com.ankivocab.client.AiServiceClient*</param>
+								<param>com.ankivocab.client.AnkiClient*</param>
+								<param>com.ankivocab.client.Circuits*</param>
+								<param>com.ankivocab.service.AnkiFormat*</param>
+								<param>com.ankivocab.service.CardEditService*</param>
+								<param>com.ankivocab.service.CardReviewService*</param>
+								<param>com.ankivocab.service.CardWorkflow*</param>
+								<param>com.ankivocab.service.GenerationService*</param>
+								<param>com.ankivocab.service.RetryPlan*</param>
+								<param>com.ankivocab.service.WordMatcher*</param>
+							</targetClasses>
+							<targetTests>
+								<param>com.ankivocab.entity.*</param>
+								<param>com.ankivocab.client.*</param>
+								<param>com.ankivocab.service.*</param>
+							</targetTests>
+							<!-- Modest, so that the PC stays usable. -->
+							<threads>2</threads>
+							<jvmArgs>
+								<value>-Xmx300m</value>
+							</jvmArgs>
+							<!-- The build fails if the tests get much weaker than they are now. -->
+							<mutationThreshold>95</mutationThreshold>
+							<timestampedReports>false</timestampedReports>
+							<outputFormats>
+								<param>HTML</param>
+								<param>XML</param>
+							</outputFormats>
+						</configuration>
+						<dependencies>
+							<dependency>
+								<groupId>org.pitest</groupId>
+								<artifactId>pitest-junit5-plugin</artifactId>
+								<version>1.2.3</version>
+							</dependency>
+						</dependencies>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 
 </project>

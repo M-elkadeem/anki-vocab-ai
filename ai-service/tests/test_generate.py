@@ -225,3 +225,17 @@ def test_gemini_blocked_answer(make_client, network):
     network.post("https://generativelanguage.googleapis.com/v1beta/models/test-model:generateContent",
                  json={"promptFeedback": {"blockReason": "SAFETY"}})
     assert_problem(generate(make_client("gemini")), 502, "ai_bad_answer", True)
+
+
+@pytest.mark.parametrize("field", ["meaning", "example_sentence", "notes", "spoken_word"])
+def test_invisible_characters_of_the_ai_do_not_reach_the_card(client, network, field):
+    """PostgreSQL cannot store the character U+0000, so the card would fail again and again."""
+    network.post(CLAUDE_URL, json=claude_body(HAUS | {field: "a\u0000b\u0007\nc"}))
+    answer = client.post("/generate", json=REQUEST)
+    assert answer.status_code == 200
+    assert "a b c" in answer.json().values()
+
+
+def test_answer_with_only_invisible_characters_is_unusable(client, network):
+    network.post(CLAUDE_URL, json=claude_body(HAUS | {"meaning": "\u0000"}))
+    assert client.post("/generate", json=REQUEST).json()["code"] == "ai_bad_answer"

@@ -2,12 +2,13 @@
 
 import json
 import logging
+import re
 import threading
 from typing import Annotated, Any
 
 import requests
 from gtts.lang import tts_langs
-from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
+from pydantic import BaseModel, BeforeValidator, ConfigDict, StringConstraints, ValidationError
 
 from .config import Settings
 from .errors import ServiceError
@@ -121,8 +122,14 @@ def _revision_schema(learning: str, meaning: str) -> dict[str, Any]:
     return _object({"fits_card": {"type": "boolean"}, **_content_fields(learning, meaning)})
 
 
+def _without_invisible_characters(value: Any) -> Any:
+    """The database cannot store U+0000, and line breaks have no place on a card."""
+    return re.sub(r"[\x00-\x1f\x7f-\x9f\s]+", " ", value) if isinstance(value, str) else value
+
+
 def _text(max_length: int) -> Any:
-    return Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length)]
+    return Annotated[str, BeforeValidator(_without_invisible_characters),
+                     StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length)]
 
 
 class _Content(BaseModel):
