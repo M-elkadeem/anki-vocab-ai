@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" role="img" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">
+<title>How the services work together</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7db0ff"/></marker></defs>
+<rect width="1200" height="560" rx="14" fill="#0a1730"/>
+<rect x="290" y="30" width="570" height="500" rx="14" fill="none" stroke="#5f86c9" stroke-width="1.5" stroke-dasharray="6 6"/><text x="306" y="57" font-size="15" fill="#b4c3e4" font-weight="600" text-anchor="start">Docker Compose</text>
+<rect x="930" y="30" width="240" height="330" rx="14" fill="none" stroke="#5f86c9" stroke-width="1.5" stroke-dasharray="6 6"/><text x="946" y="57" font-size="15" fill="#b4c3e4" font-weight="600" text-anchor="start">Internet</text>
+<rect x="30" y="110" width="180" height="90" rx="10" fill="#1b3060" stroke="#5f86c9" stroke-width="1.5"/><text x="120.0" y="151.5" font-size="17" fill="#eef3ff" font-weight="600" text-anchor="middle">Web page</text><text x="120.0" y="172.5" font-size="14" fill="#b4c3e4" font-weight="400" text-anchor="middle">HTML, CSS, JavaScript</text>
+<rect x="30" y="370" width="180" height="90" rx="10" fill="#1b3060" stroke="#5f86c9" stroke-width="1.5"/><text x="120.0" y="411.5" font-size="17" fill="#eef3ff" font-weight="600" text-anchor="middle">Anki</text><text x="120.0" y="432.5" font-size="14" fill="#b4c3e4" font-weight="400" text-anchor="middle">with AnkiConnect</text>
+<rect x="320" y="80" width="250" height="420" rx="10" fill="#12295a" stroke="#5f86c9" stroke-width="1.5"/>
+<text x="445" y="110" font-size="19" fill="#eef3ff" font-weight="700" text-anchor="middle">Backend</text>
+<text x="445" y="131" font-size="14" fill="#b4c3e4" font-weight="400" text-anchor="middle">Spring Boot, Java 21</text>
+<rect x="340" y="146" width="210" height="75" rx="10" fill="#1b3060" stroke="#5f86c9" stroke-width="1.5"/><text x="445.0" y="180.0" font-size="17" fill="#eef3ff" font-weight="600" text-anchor="middle">REST API</text><text x="445.0" y="201.0" font-size="14" fill="#b4c3e4" font-weight="400" text-anchor="middle">34 endpoints, JWT login</text>
+<rect x="340" y="231" width="210" height="75" rx="10" fill="#1b3060" stroke="#5f86c9" stroke-width="1.5"/><text x="445.0" y="265.0" font-size="17" fill="#eef3ff" font-weight="600" text-anchor="middle">Card workflow</text><text x="445.0" y="286.0" font-size="14" fill="#b4c3e4" font-weight="400" text-anchor="middle">states, review, history</text>
+<rect x="340" y="316" width="210" height="75" rx="10" fill="#1b3060" stroke="#5f86c9" stroke-width="1.5"/><text x="445.0" y="350.0" font-size="17" fill="#eef3ff" font-weight="600" text-anchor="middle">4 background workers</text><text x="445.0" y="371.0" font-size="14" fill="#b4c3e4" font-weight="400" text-anchor="middle">jobs from the database</text>
+<rect x="340" y="401" width="210" height="80" rx="10" fill="#1b3060" stroke="#5f86c9" stroke-width="1.5"/><text x="445.0" y="437.5" font-size="17" fill="#eef3ff" font-weight="600" text-anchor="middle">Resilience</text><text x="445.0" y="458.5" font-size="14" fill="#b4c3e4" font-weight="400" text-anchor="middle">retry, circuit breaker, limits</text>
+<rect x="670" y="146" width="170" height="120" rx="10" fill="#1b3060" stroke="#5f86c9" stroke-width="1.5"/><text x="755.0" y="193.0" font-size="17" fill="#eef3ff" font-weight="600" text-anchor="middle">AI service</text><text x="755.0" y="214.0" font-size="14" fill="#b4c3e4" font-weight="400" text-anchor="middle">FastAPI, Python</text><text x="755.0" y="233.0" font-size="14" fill="#b4c3e4" font-weight="400" text-anchor="middle">port 8000</text>
+<rect x="670" y="370" width="170" height="100" rx="10" fill="#1b3060" stroke="#5f86c9" stroke-width="1.5"/><text x="755.0" y="416.5" font-size="17" fill="#eef3ff" font-weight="600" text-anchor="middle">PostgreSQL 16</text><text x="755.0" y="437.5" font-size="14" fill="#b4c3e4" font-weight="400" text-anchor="middle">Flyway migrations</text>
+<rect x="950" y="80" width="200" height="100" rx="10" fill="#1b3060" stroke="#5f86c9" stroke-width="1.5"/><text x="1050.0" y="117.0" font-size="17" fill="#eef3ff" font-weight="600" text-anchor="middle">AI provider</text><text x="1050.0" y="138.0" font-size="14" fill="#b4c3e4" font-weight="400" text-anchor="middle">Claude, Gemini</text><text x="1050.0" y="157.0" font-size="14" fill="#b4c3e4" font-weight="400" text-anchor="middle">or OpenAI</text>
+<rect x="950" y="230" width="200" height="100" rx="10" fill="#1b3060" stroke="#5f86c9" stroke-width="1.5"/><text x="1050.0" y="276.5" font-size="17" fill="#eef3ff" font-weight="600" text-anchor="middle">Google Translate</text><text x="1050.0" y="297.5" font-size="14" fill="#b4c3e4" font-weight="400" text-anchor="middle">voice (gTTS)</text>
+<path d="M210 155H318" fill="none" stroke="#7db0ff" stroke-width="2" marker-end="url(#a)"/>
+<text x="250" y="146" font-size="13" fill="#b4c3e4" font-weight="400" text-anchor="middle">REST</text>
+<path d="M318 415H212" fill="none" stroke="#7db0ff" stroke-width="2" marker-end="url(#a)"/>
+<text x="265" y="406" font-size="13" fill="#b4c3e4" font-weight="400" text-anchor="middle">HTTP</text>
+<path d="M570 206H668" fill="none" stroke="#7db0ff" stroke-width="2" marker-end="url(#a)"/>
+<text x="619" y="196" font-size="13" fill="#b4c3e4" font-weight="400" text-anchor="middle">HTTP</text>
+<path d="M570 420H668" fill="none" stroke="#7db0ff" stroke-width="2" marker-end="url(#a)"/>
+<text x="619" y="410" font-size="13" fill="#b4c3e4" font-weight="400" text-anchor="middle">SQL</text>
+<path d="M840 185L948 140" fill="none" stroke="#7db0ff" stroke-width="2" marker-end="url(#a)"/>
+<path d="M840 230L948 275" fill="none" stroke="#7db0ff" stroke-width="2" marker-end="url(#a)"/>
+</svg>
