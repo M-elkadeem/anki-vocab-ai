@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400" role="img" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">
+<title>The way of a card from the word to Anki</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7db0ff"/></marker></defs>
+<rect width="1200" height="400" rx="14" fill="#0a1730"/>
+<rect x="30" y="120" width="150" height="74" rx="10" fill="#1b3060" stroke="#5f86c9" stroke-width="1.5"/><text x="105.0" y="153.5" font-size="17" fill="#eef3ff" font-weight="600" text-anchor="middle">NEW</text><text x="105.0" y="174.5" font-size="14" fill="#b4c3e4" font-weight="400" text-anchor="middle">waits for a worker</text>
+<rect x="228" y="120" width="150" height="74" rx="10" fill="#1b3060" stroke="#5f86c9" stroke-width="1.5"/><text x="303.0" y="153.5" font-size="17" fill="#eef3ff" font-weight="600" text-anchor="middle">GENERATING</text><text x="303.0" y="174.5" font-size="14" fill="#b4c3e4" font-weight="400" text-anchor="middle">AI writes the text</text>
+<rect x="426" y="120" width="150" height="74" rx="10" fill="#1b3060" stroke="#5f86c9" stroke-width="1.5"/><text x="501.0" y="153.5" font-size="17" fill="#eef3ff" font-weight="600" text-anchor="middle">GENERATED</text><text x="501.0" y="174.5" font-size="14" fill="#b4c3e4" font-weight="400" text-anchor="middle">sound is made</text>
+<rect x="624" y="120" width="150" height="74" rx="10" fill="#2b55a8" stroke="#7db0ff" stroke-width="1.5"/><text x="699.0" y="153.5" font-size="15.5" fill="#eef3ff" font-weight="600" text-anchor="middle">PENDING_REVIEW</text><text x="699.0" y="174.5" font-size="14" fill="#b4c3e4" font-weight="400" text-anchor="middle">you check it</text>
+<rect x="822" y="120" width="150" height="74" rx="10" fill="#1b3060" stroke="#5f86c9" stroke-width="1.5"/><text x="897.0" y="153.5" font-size="17" fill="#eef3ff" font-weight="600" text-anchor="middle">APPROVED</text><text x="897.0" y="174.5" font-size="14" fill="#b4c3e4" font-weight="400" text-anchor="middle">ready for Anki</text>
+<rect x="1020" y="120" width="150" height="74" rx="10" fill="#1b3060" stroke="#5f86c9" stroke-width="1.5"/><text x="1095.0" y="153.5" font-size="17" fill="#eef3ff" font-weight="600" text-anchor="middle">PUSHED</text><text x="1095.0" y="174.5" font-size="14" fill="#b4c3e4" font-weight="400" text-anchor="middle">is in Anki</text>
+<path d="M180 157H226" fill="none" stroke="#7db0ff" stroke-width="2" marker-end="url(#a)"/>
+<path d="M378 157H424" fill="none" stroke="#7db0ff" stroke-width="2" marker-end="url(#a)"/>
+<path d="M576 157H622" fill="none" stroke="#7db0ff" stroke-width="2" marker-end="url(#a)"/>
+<path d="M774 157H820" fill="none" stroke="#7db0ff" stroke-width="2" marker-end="url(#a)"/>
+<path d="M972 157H1018" fill="none" stroke="#7db0ff" stroke-width="2" marker-end="url(#a)"/>
+<rect x="327" y="290" width="150" height="74" rx="10" fill="#4a2440" stroke="#ff9da3" stroke-width="1.5"/><text x="402.0" y="323.5" font-size="17" fill="#eef3ff" font-weight="600" text-anchor="middle">FAILED</text><text x="402.0" y="344.5" font-size="14" fill="#b4c3e4" font-weight="400" text-anchor="middle">with the reason</text>
+<rect x="624" y="290" width="150" height="74" rx="10" fill="#1b3060" stroke="#5f86c9" stroke-width="1.5"/><text x="699.0" y="323.5" font-size="17" fill="#eef3ff" font-weight="600" text-anchor="middle">REJECTED</text><text x="699.0" y="344.5" font-size="14" fill="#b4c3e4" font-weight="400" text-anchor="middle">not wanted</text>
+<path d="M303 194L375 288" fill="none" stroke="#7db0ff" stroke-width="2" marker-end="url(#a)"/>
+<path d="M501 194L429 288" fill="none" stroke="#7db0ff" stroke-width="2" marker-end="url(#a)"/>
+<path d="M327 327H105V196" fill="none" stroke="#7db0ff" stroke-width="2" marker-end="url(#a)"/>
+<text x="210" y="318" font-size="13" fill="#b4c3e4" font-weight="400" text-anchor="middle">try again, by itself or by hand</text>
+<path d="M477 327C560 327 640 270 660 197" fill="none" stroke="#7db0ff" stroke-width="2" marker-end="url(#a)"/>
+<text x="536" y="352" font-size="13" fill="#b4c3e4" font-weight="400" text-anchor="middle">write it yourself</text>
+<path d="M699 196V288" fill="none" stroke="#7db0ff" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="710" y="246" font-size="13" fill="#b4c3e4" font-weight="400" text-anchor="start">reject or take back</text>
+<path d="M897 120C880 60 716 60 699 118" fill="none" stroke="#7db0ff" stroke-width="2" marker-end="url(#a)"/>
+<text x="798" y="64" font-size="13" fill="#b4c3e4" font-weight="400" text-anchor="middle">take back</text>
+<text x="30" y="42" font-size="15" fill="#b4c3e4" font-weight="600" text-anchor="start">The backend works alone</text>
+<text x="1170" y="42" font-size="15" fill="#b4c3e4" font-weight="600" text-anchor="end">You decide</text>
+</svg>
