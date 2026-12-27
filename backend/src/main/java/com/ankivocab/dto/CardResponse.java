@@ -24,6 +24,7 @@ public record CardResponse(
         @Schema(description = "When it is tried again automatically. Empty if only you can retry it")
         Instant nextRetryAt,
         @Schema(description = "How often the AI can still change this card") int aiChangesLeft,
+        @Schema(description = "True if the last change of the text can be undone") boolean canUndo,
         @Schema(description = "The number of the note in Anki") Long ankiNoteId,
         @Schema(description = "Send this back when you edit the card") long version,
         Instant createdAt) {

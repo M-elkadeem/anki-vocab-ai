@@ -10,6 +10,7 @@ import static com.ankivocab.entity.CardStatus.REJECTED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -22,12 +23,13 @@ import com.ankivocab.entity.Card;
 import com.ankivocab.entity.CardProblem;
 import com.ankivocab.entity.CardStatus;
 import com.ankivocab.entity.CardText;
+import com.ankivocab.entity.Deck;
 import com.ankivocab.exception.ConflictException;
 import com.ankivocab.exception.NotFoundException;
-import com.ankivocab.mapper.ApiMapper;
 import com.ankivocab.repository.BatchRepository;
 import com.ankivocab.repository.CardRepository;
 import com.ankivocab.repository.CardSnapshotRepository;
+import com.ankivocab.repository.DeckRepository;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -42,18 +44,19 @@ class CardReviewServiceTest {
 
     private final CardRepository cards = mock();
     private final BatchRepository batches = mock();
+    private final DeckRepository decks = mock();
     private final CardSnapshotRepository snapshots = mock();
-    private final ApiMapper mapper = mock();
+    private final CardResponses responses = mock();
     private final CardResponse response = TestCards.response();
     private CardReviewService service;
 
     @BeforeEach
     void newService() {
         CurrentUser user = TestCards::user;
-        service = new CardReviewService(cards, batches, snapshots, new OwnCards(cards, user), user,
-                new CardWorkflow(mock(), event -> { }), mapper);
+        service = new CardReviewService(cards, batches, decks, snapshots, new OwnCards(cards, user), user,
+                new CardWorkflow(mock(), event -> { }), responses);
         when(cards.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
-        when(mapper.toResponse(any(Card.class))).thenReturn(response);
+        when(responses.of(any(Card.class))).thenReturn(response);
         when(batches.findByIdAndUserId(2L, 7L)).thenReturn(Optional.of(mock(Batch.class)));
     }
 
@@ -113,6 +116,17 @@ class CardReviewServiceTest {
         } else {
             assertThatThrownBy(() -> service.retry(1L)).isInstanceOf(ConflictException.class);
         }
+    }
+
+    /** For example, a failed card that was rejected and then taken back. */
+    @Test
+    void waitingCardWithoutTextCanBeRetried() {
+        Card card = stored(TestCards.card(PENDING_REVIEW));
+        assertThat(service.retry(1L)).isSameAs(response);
+        assertThat(card.getStatus()).isEqualTo(NEW);
+
+        stored(misspelled("Maus"));
+        assertThatThrownBy(() -> service.retry(1L)).isInstanceOf(ConflictException.class);
     }
 
     @Test
@@ -182,11 +196,30 @@ class CardReviewServiceTest {
     }
 
     @Test
+    void wholeDeckIsApprovedAndRetried() {
+        when(decks.findByIdAndUserId(3L, 7L)).thenReturn(Optional.of(mock(Deck.class)));
+        Card good = TestCards.finished(PENDING_REVIEW);
+        Card failed = TestCards.card(FAILED);
+        when(cards.findByDeckIdAndUserIdAndStatusInOrderById(eq(3L), eq(7L), any())).thenReturn(List.of(good, failed));
+
+        // A card that was not on the screen stays as it is.
+        assertThat(service.approveAllOfDeck(3L, List.of(99L)).approved()).isZero();
+        assertThat(service.approveAllOfDeck(3L, List.of(1L)).approved()).isEqualTo(1);
+        assertThat(good.getStatus()).isEqualTo(APPROVED);
+        assertThat(service.approveAllOfDeck(3L, null).leftOut()).hasSize(1);
+
+        assertThat(service.retryAllOfDeck(3L).retried()).isEqualTo(1);
+        assertThat(failed.getStatus()).isEqualTo(NEW);
+    }
+
+    @Test
     void unknownNumbersAreNotFound() {
         when(cards.findByIdAndUserId(any(), any())).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.approve(5L)).isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> service.approveAll(5L)).isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> service.retryAll(5L)).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> service.approveAllOfDeck(5L, null)).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> service.retryAllOfDeck(5L)).isInstanceOf(NotFoundException.class);
     }
 
     // ---------- helpers ----------

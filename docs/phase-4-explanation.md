@@ -84,7 +84,7 @@ Many tutorials write a JWT filter by hand. This project uses the one from Spring
 
 The server stores no sessions, so any copy of the server can answer any request.
 
-The price: a token **cannot be taken back** before it expires. That is why it lasts only one hour. Spring also allows 60 seconds of difference between clocks. The usual next step is a **refresh token**: long-lived, stored in the database and revocable.
+The price: a token **cannot be taken back** before it expires. That is why it lasted only one hour here. Since the web page exists, it lasts 30 days (see `docs/web-page-explanation.md`). Spring also allows 60 seconds of difference between clocks. The usual next step is a **refresh token**: long-lived, stored in the database and revocable.
 
 ### CSRF protection is off
 

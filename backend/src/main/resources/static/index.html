@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Anki cards</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+
+<!-- Only one of the two parts is visible. app.js decides which one. -->
+<section class="login" id="login" hidden>
+  <form id="loginForm">
+    <h1>Your words, ready for Anki</h1>
+    <label>Email<input id="email" type="email" autocomplete="username" required maxlength="254"></label>
+    <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+    <p class="error" id="loginError" role="alert" hidden></p>
+    <button class="main" id="loginButton">Log in</button>
+    <button type="button" class="text" id="switchLogin">Create an account</button>
+  </form>
+</section>
+
+<div class="app" id="app" hidden>
+  <aside>
+    <div class="stay">
+      <h1>Add words</h1>
+      <label>Deck in Anki<select id="deck"></select></label>
+      <label>New words, one per line<textarea id="words" spellcheck="false"></textarea></label>
+      <button class="main" id="make">Make cards</button>
+      <div class="result" id="result" role="status" hidden></div>
+      <div class="foot">
+        <span id="anki"></span>
+        <button class="text" id="logout">Log out</button>
+      </div>
+    </div>
+  </aside>
+  <main>
+    <div class="tabs" id="tabs"></div>
+    <div class="message" id="message" role="status" hidden></div>
+    <div class="head" id="head"></div>
+    <div class="list" id="list"></div>
+  </main>
+</div>
+
+<div id="toast" role="status" hidden></div>
+
+<!-- A deck that is new, or that this app has not used yet -->
+<dialog id="deckDialog">
+  <form id="deckForm">
+    <h2 id="deckTitle">New deck</h2>
+    <label>Name<input id="deckName" required maxlength="100" autocomplete="off"></label>
+    <div class="two">
+      <label>I am learning<select id="deckLearning"></select></label>
+      <label>Meanings in<select id="deckMeaning"></select></label>
+    </div>
+    <label>My level
+      <select id="deckLevel"><option>A1<option>A2<option>B1<option>B2<option>C1<option>C2</select>
+    </label>
+    <p class="small">The level decides how easy the example sentences are.</p>
+    <p class="error" id="deckError" role="alert" hidden></p>
+    <div class="row">
+      <button class="main" id="deckSave">Use this deck</button>
+      <button type="button" id="deckCancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- A deck of this app that is not connected to Anki yet -->
+<dialog id="connectDialog">
+  <form id="connectForm">
+    <h2>Where should the cards go?</h2>
+    <label>Deck in Anki<select id="connectDeck"></select></label>
+    <p class="error" id="connectError" role="alert" hidden></p>
+    <div class="row">
+      <button class="main">Connect</button>
+      <button type="button" id="connectCancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+</body>
+</html>

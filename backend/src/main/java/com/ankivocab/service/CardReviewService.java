@@ -10,11 +10,12 @@ import com.ankivocab.entity.CardStatus;
 import com.ankivocab.entity.WordNormalizer;
 import com.ankivocab.exception.ConflictException;
 import com.ankivocab.exception.NotFoundException;
-import com.ankivocab.mapper.ApiMapper;
 import com.ankivocab.repository.BatchRepository;
 import com.ankivocab.repository.CardRepository;
 import com.ankivocab.repository.CardSnapshotRepository;
+import com.ankivocab.repository.DeckRepository;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -25,23 +26,29 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class CardReviewService {
 
+    private static final Set<CardStatus> UNDECIDED = Set.of(CardStatus.NEW, CardStatus.GENERATING,
+            CardStatus.GENERATED, CardStatus.PENDING_REVIEW, CardStatus.FAILED);
+
     private final CardRepository cards;
     private final BatchRepository batches;
+    private final DeckRepository decks;
     private final CardSnapshotRepository snapshots;
     private final OwnCards ownCards;
     private final CurrentUser currentUser;
     private final CardWorkflow workflow;
-    private final ApiMapper mapper;
+    private final CardResponses responses;
 
-    public CardReviewService(CardRepository cards, BatchRepository batches, CardSnapshotRepository snapshots,
-                             OwnCards ownCards, CurrentUser currentUser, CardWorkflow workflow, ApiMapper mapper) {
+    public CardReviewService(CardRepository cards, BatchRepository batches, DeckRepository decks,
+                             CardSnapshotRepository snapshots,
+                             OwnCards ownCards, CurrentUser currentUser, CardWorkflow workflow, CardResponses responses) {
         this.cards = cards;
         this.batches = batches;
+        this.decks = decks;
         this.snapshots = snapshots;
         this.ownCards = ownCards;
         this.currentUser = currentUser;
         this.workflow = workflow;
-        this.mapper = mapper;
+        this.responses = responses;
     }
 
     public CardResponse approve(Long id) {
@@ -88,11 +95,22 @@ public class CardReviewService {
         return move(card, CardStatus.NEW);
     }
 
-    /** Approves every finished card without a problem. */
+    /** Approves every finished card of a batch without a problem. */
     public ApproveAllResponse approveAll(Long batchId) {
+        return approveAll(cardsOf(batchId));
+    }
+
+    /** The same for everything in a deck that is not decided yet. With cardIds, only for these cards. */
+    public ApproveAllResponse approveAllOfDeck(Long deckId, Collection<Long> cardIds) {
+        List<Card> undecided = undecidedCardsOf(deckId);
+        return approveAll(cardIds == null ? undecided
+                : undecided.stream().filter(card -> cardIds.contains(card.getId())).toList());
+    }
+
+    private ApproveAllResponse approveAll(List<Card> toApprove) {
         int approved = 0;
         List<LeftOut> leftOut = new ArrayList<>();
-        for (Card card : cardsOf(batchId)) {
+        for (Card card : toApprove) {
             String reason = whyNotReady(card);
             if (reason != null) {
                 leftOut.add(new LeftOut(card.getId(), card.getWord(), reason));
@@ -104,9 +122,17 @@ public class CardReviewService {
         return new ApproveAllResponse(approved, leftOut);
     }
 
-    /** Tries all cards of a batch again that failed or have no audio. */
+    /** Makes again what is missing on the cards of a batch. */
     public RetryResponse retryAll(Long batchId) {
-        List<Card> toRetry = cardsOf(batchId).stream().filter(CardReviewService::canBeRetried).toList();
+        return retryAll(cardsOf(batchId));
+    }
+
+    public RetryResponse retryAllOfDeck(Long deckId) {
+        return retryAll(undecidedCardsOf(deckId));
+    }
+
+    private RetryResponse retryAll(List<Card> all) {
+        List<Card> toRetry = all.stream().filter(CardReviewService::canBeRetried).toList();
         toRetry.forEach(card -> {
             card.setFailedAttempts(0);
             workflow.move(card, CardStatus.NEW);
@@ -118,6 +144,12 @@ public class CardReviewService {
         Long userId = currentUser.get().getId();
         batches.findByIdAndUserId(batchId, userId).orElseThrow(() -> new NotFoundException("Batch", batchId));
         return cards.findByBatchIdAndUserIdOrderById(batchId, userId);
+    }
+
+    private List<Card> undecidedCardsOf(Long deckId) {
+        Long userId = currentUser.get().getId();
+        decks.findByIdAndUserId(deckId, userId).orElseThrow(() -> new NotFoundException("Deck", deckId));
+        return cards.findByDeckIdAndUserIdAndStatusInOrderById(deckId, userId, UNDECIDED);
     }
 
     /** Null if the card is ready or already decided. */
@@ -142,13 +174,15 @@ public class CardReviewService {
     }
 
     private static boolean canBeRetried(Card card) {
-        return card.getStatus() == CardStatus.FAILED
-                || card.getStatus() == CardStatus.PENDING_REVIEW && card.getProblem() == CardProblem.NO_AUDIO;
+        // A failed card that was rejected and taken back is waiting for the user without any text.
+        return card.getStatus() == CardStatus.FAILED || card.getStatus() == CardStatus.PENDING_REVIEW
+                && (card.getProblem() == CardProblem.NO_AUDIO
+                    || card.getProblem() == null && !card.getText().isComplete());
     }
 
     private CardResponse move(Card card, CardStatus next) {
         workflow.move(card, next);
         // Flush now, so that the response contains the new version number.
-        return mapper.toResponse(cards.saveAndFlush(card));
+        return responses.of(cards.saveAndFlush(card));
     }
 }

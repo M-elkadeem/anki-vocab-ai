@@ -1,10 +1,14 @@
 package com.ankivocab.controller;
 
+import com.ankivocab.dto.ApproveAllResponse;
+import com.ankivocab.dto.ApproveCardsRequest;
 import com.ankivocab.dto.ChooseAnkiDeckRequest;
 import com.ankivocab.dto.CreateDeckRequest;
 import com.ankivocab.dto.DeckResponse;
+import com.ankivocab.dto.RetryResponse;
 import com.ankivocab.dto.SendToAnkiResponse;
 import com.ankivocab.service.AnkiPushService;
+import com.ankivocab.service.CardReviewService;
 import com.ankivocab.service.DeckService;
 import com.ankivocab.service.IdempotentRequests;
 import com.ankivocab.service.IdempotentRequests.Answer;
@@ -34,11 +38,14 @@ public class DeckController {
 
     private final DeckService service;
     private final AnkiPushService push;
+    private final CardReviewService review;
     private final IdempotentRequests requests;
 
-    public DeckController(DeckService service, AnkiPushService push, IdempotentRequests requests) {
+    public DeckController(DeckService service, AnkiPushService push, CardReviewService review,
+                          IdempotentRequests requests) {
         this.service = service;
         this.push = push;
+        this.review = review;
         this.requests = requests;
     }
 
@@ -60,6 +67,20 @@ public class DeckController {
     @PutMapping("/{deckId}/anki-deck")
     public DeckResponse chooseAnkiDeck(@PathVariable Long deckId, @Valid @RequestBody ChooseAnkiDeckRequest request) {
         return service.chooseAnkiDeck(deckId, request);
+    }
+
+    @Operation(summary = "Approve all good cards of this deck",
+            description = "Leaves out cards that need you first, and says why. Without cardIds, it takes all cards.")
+    @PostMapping("/{deckId}/approve-all")
+    public ApproveAllResponse approveAll(@PathVariable Long deckId,
+                                         @Valid @RequestBody(required = false) ApproveCardsRequest request) {
+        return review.approveAllOfDeck(deckId, request == null ? null : request.cardIds());
+    }
+
+    @Operation(summary = "Try all failed cards and missing audio of this deck again")
+    @PostMapping("/{deckId}/retry-all")
+    public RetryResponse retryAll(@PathVariable Long deckId) {
+        return review.retryAllOfDeck(deckId);
     }
 
     @Operation(summary = "Send all approved cards of this deck to Anki")

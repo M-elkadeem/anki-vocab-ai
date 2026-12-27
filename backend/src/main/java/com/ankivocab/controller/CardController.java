@@ -11,11 +11,13 @@ import com.ankivocab.service.CardEditService;
 import com.ankivocab.service.CardReviewService;
 import com.ankivocab.service.CardService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.util.List;
+import java.util.Set;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -46,7 +48,8 @@ public class CardController {
     @Operation(summary = "List your cards, newest first", description = "The first page is number 0.")
     @GetMapping
     public PageResponse<CardResponse> search(
-            @RequestParam(required = false) CardStatus status,
+            @Parameter(description = "One or several. Leave it out for all cards.")
+            @RequestParam(required = false) Set<CardStatus> status,
             @RequestParam(required = false) Long deckId,
             @RequestParam(required = false) Long batchId,
             @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int page,

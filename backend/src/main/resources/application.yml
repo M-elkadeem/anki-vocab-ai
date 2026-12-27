@@ -24,7 +24,9 @@ server:
 app:
   jwt:
     secret: ${JWT_SECRET}
-    lifetime: 1h
+    # So the web page does not ask for the password every day. Until then, a stolen token works too.
+    lifetime: 30d
+    audio-link-lifetime: 1h
   ai:
     # The Python service in ai-service/. 127.0.0.1 because it only listens there.
     url: ${AI_SERVICE_URL:http://127.0.0.1:8000}

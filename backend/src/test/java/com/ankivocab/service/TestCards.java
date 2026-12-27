@@ -21,7 +21,7 @@ final class TestCards {
 
     static CardResponse response() {
         return new CardResponse(1L, 3L, 2L, "Haus", null, null, null, null, null, null, CardStatus.NEW, null, null,
-                null, 0, null, 10, null, 0, null);
+                null, 0, null, 10, false, null, 0, null);
     }
 
     static User user() {
